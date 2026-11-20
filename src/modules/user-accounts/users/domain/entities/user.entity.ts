@@ -5,6 +5,8 @@ import { UserAccountState } from './user_account_state.entity';
 import { CreateUserDomainDto } from '../dto/create-user.domain.dto';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
+import { randomUUID } from 'node:crypto';
+import { addHours } from 'date-fns';
 
 @Entity()
 export class User extends BaseDBEntity {
@@ -22,7 +24,7 @@ export class User extends BaseDBEntity {
   })
   userAccountState: Relation<UserAccountState>;
 
-  // создаём пользователя через admin POST /users
+  // Создаёт пользователя через администратора с уже подтверждённым email.
   static createUser(dto: CreateUserDomainDto): User {
     const user = new User();
     // заполняем поля пользователя
@@ -40,6 +42,7 @@ export class User extends BaseDBEntity {
     return user;
   }
 
+  // Помечает пользователя удалённым и запрещает повторное удаление.
   makeDeleted(): void {
     // Если пользователь уже был удалён, второй раз удалять его нельзя.
     if (this.deletedAt) {
@@ -50,5 +53,68 @@ export class User extends BaseDBEntity {
     }
 
     this.deletedAt = new Date();
+  }
+
+  // Создаёт пользователя для самостоятельной регистрации
+  // с неподтверждённым email и кодом подтверждения.
+  static createForRegistration(dto: CreateUserDomainDto): User {
+    const user = new this();
+
+    user.login = dto.login;
+    user.email = dto.email;
+    user.passwordHash = dto.passwordHash;
+
+    const state = new UserAccountState();
+
+    state.isConfirmed = false;
+    state.confirmationCode = randomUUID();
+    state.emailConfirmationExpiresAt = addHours(new Date(), 1);
+    state.recoveryCode = null;
+    state.passwordRecoveryExpiresAt = null;
+
+    state.user = user; // сторона с JoinColumn — сюда привязываем пользователя
+    user.userAccountState = state; // обратная сторона
+
+    return user;
+  }
+
+  // Делегирует проверку кода и подтверждение email в состояние аккаунта.
+  confirmEmail(code: string): void {
+    this.userAccountState.confirmEmail(code);
+  }
+
+  // Возвращает действующий код подтверждения email.
+  getConfirmationCode(): string {
+    return this.userAccountState.getConfirmationCode();
+  }
+
+  // Делегирует создание нового кода подтверждения email.
+  renewConfirmationCode(): void {
+    this.userAccountState.renewConfirmationCode();
+  }
+
+  // Запускает восстановление пароля:
+  // создаёт recovery-код и устанавливает срок его действия.
+  startPasswordRecovery(): void {
+    this.userAccountState.startPasswordRecovery();
+  }
+
+  // Возвращает действующий код восстановления пароля.
+  getRecoveryCode(): string {
+    return this.userAccountState.getRecoveryCode();
+  }
+
+  // Завершает восстановление пароля:
+  // проверяет recovery-код и устанавливает новый хеш пароля.
+  completePasswordRecovery({
+    recoveryCode,
+    newPasswordHash,
+  }: {
+    recoveryCode: string;
+    newPasswordHash: string;
+  }): void {
+    this.userAccountState.completePasswordRecovery(recoveryCode);
+
+    this.passwordHash = newPasswordHash;
   }
 }

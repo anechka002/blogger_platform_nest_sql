@@ -29,7 +29,7 @@ export class UsersRepository {
   public async findByEmailIncludingDeleted(
     email: string,
   ): Promise<User | null> {
-    return await this.userRepository.findOne({
+    return this.userRepository.findOne({
       where: { email },
       withDeleted: true,
     });
@@ -38,53 +38,59 @@ export class UsersRepository {
   public async findByLoginIncludingDeleted(
     login: string,
   ): Promise<User | null> {
-    return await this.userRepository.findOne({
+    return this.userRepository.findOne({
       where: { login },
       withDeleted: true,
     });
   }
 
   public async findByEmail(email: string): Promise<User | null> {
-    return await this.userRepository.findOneBy({ email });
+    return this.userRepository.findOneBy({ email });
   }
 
   public async findByLogin(login: string): Promise<User | null> {
-    return await this.userRepository.findOneBy({ login });
+    return this.userRepository.findOneBy({ login });
   }
 
-  // async findByConfirmationCode(code: string): Promise<UserDocument | null> {
-  //   return this.UserModel.findOne({
-  //     'emailConfirmation.confirmationCode': code,
-  //   });
-  // }
+  public async findByConfirmationCode(code: string): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: {
+        userAccountState: {
+          confirmationCode: code,
+        },
+      },
+      relations: {
+        userAccountState: true,
+      },
+    });
+  }
 
-  // async findByRecoveryCode(code: string): Promise<UserDocument | null> {
-  //   return this.UserModel.findOne({
-  //     'passwordRecovery.recoveryCode': code,
-  //   });
-  // }
+  public async findByRecoveryCode(code: string): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: {
+        userAccountState: {
+          recoveryCode: code,
+        },
+      },
+      relations: {
+        userAccountState: true,
+      },
+    });
+  }
 
-  // async create(user: User1): Promise<UserDocument> {
-  //   const userDocument = new this.UserModel(user);
-  //   await userDocument.save();
-  //   return userDocument;
-  // }
+  public async findByEmailWithAccountState(
+    email: string,
+  ): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: { email },
+      relations: { userAccountState: true },
+    });
+  }
 
-  // async findByLoginOrEmail(loginOrEmail: string): Promise<UserDocument | null> {
-  //   return this.UserModel.findOne({
-  //     $or: [{ login: loginOrEmail }, { email: loginOrEmail }],
-  //     deletedAt: null,
-  //   });
-  // }
-  //
-  // async findOrNotFoundFail(id: Types.ObjectId): Promise<UserDocument> {
-  //   const user = await this.findById(id);
-  //   if (!user) {
-  //     throw new DomainException({
-  //       code: DomainExceptionCode.NotFound,
-  //       message: 'User not found',
-  //     });
-  //   }
-  //   return user;
-  // }
+  // Находит пользователя по одному введённому значению, оно может быть как логином, так и email
+  async findByLoginOrEmail(loginOrEmail: string): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: [{ login: loginOrEmail }, { email: loginOrEmail }],
+    });
+  }
 }

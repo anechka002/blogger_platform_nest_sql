@@ -1,7 +1,7 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { DomainException } from '../../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../../core/exceptions/domain-exception-codes';
-import { UsersSqlRepository } from '../../../infrastructure/users-sql.repository';
+import { UsersRepository } from '../../../infrastructure/users.repository';
 
 export class ConfirmCodeCommand {
   constructor(public code: string) {}
@@ -13,46 +13,23 @@ export class ConfirmCodeUseCase implements ICommandHandler<
   ConfirmCodeCommand,
   void
 > {
-  constructor(private readonly usersSqlRepository: UsersSqlRepository) {}
+  constructor(private readonly usersRepository: UsersRepository) {}
 
   async execute({ code }: ConfirmCodeCommand): Promise<void> {
-    // const user = await this.usersRepository.findByConfirmationCode(code);
-    const confirmation =
-      await this.usersSqlRepository.findByConfirmationCode(code);
+    const user = await this.usersRepository.findByConfirmationCode(code);
 
-    // код не найден → 400
-    if (!confirmation) {
+    if (!user) {
       throw new DomainException({
         code: DomainExceptionCode.BadRequest,
-        message: 'Invalid confirmation code',
+        message: 'Confirmation code is incorrect',
         extensions: [
           { message: 'Confirmation code is incorrect', key: 'code' },
         ],
       });
     }
 
-    // email уже подтверждён → 400
-    if (confirmation.isConfirmed) {
-      throw new DomainException({
-        code: DomainExceptionCode.BadRequest,
-        message: 'Email is already confirmed',
-        extensions: [{ message: 'Email is already confirmed', key: 'code' }],
-      });
-    }
+    user.confirmEmail(code);
 
-    // код истёк → 400
-    if (
-      !confirmation.confirmationExpirationDate ||
-      confirmation.confirmationExpirationDate < new Date()
-    ) {
-      throw new DomainException({
-        code: DomainExceptionCode.ConfirmationCodeExpired,
-        message: 'Confirmation code is expired',
-        extensions: [{ message: 'Confirmation code is expired', key: 'code' }],
-      });
-    }
-
-    // UPDATE: устанавливаем isConfirmed = true
-    await this.usersSqlRepository.confirmEmail(code);
+    await this.usersRepository.save(user);
   }
 }

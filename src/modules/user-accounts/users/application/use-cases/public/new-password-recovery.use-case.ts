@@ -3,7 +3,7 @@ import { NewPasswordRecoveryDto } from '../../../dto/new-password-recovery.dto';
 import { DomainException } from '../../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../../core/exceptions/domain-exception-codes';
 import { PasswordService } from '../../services/password.service';
-import { UsersSqlRepository } from '../../../infrastructure/users-sql.repository';
+import { UsersRepository } from '../../../infrastructure/users.repository';
 
 export class NewPasswordRecoveryCommand {
   constructor(public dto: NewPasswordRecoveryDto) {}
@@ -15,16 +15,15 @@ export class NewPasswordRecoveryUseCase implements ICommandHandler<
   void
 > {
   constructor(
-    private readonly usersSqlRepository: UsersSqlRepository,
+    private readonly usersRepository: UsersRepository,
     private readonly passwordService: PasswordService,
   ) {}
 
   async execute({ dto }: NewPasswordRecoveryCommand): Promise<void> {
     const { newPassword, recoveryCode } = dto;
 
-    const accountState =
-      await this.usersSqlRepository.findByRecoveryCode(recoveryCode);
-    if (!accountState) {
+    const user = await this.usersRepository.findByRecoveryCode(recoveryCode);
+    if (!user) {
       throw new DomainException({
         code: DomainExceptionCode.BadRequest,
         message: 'Recovery code is incorrect',
@@ -34,25 +33,11 @@ export class NewPasswordRecoveryUseCase implements ICommandHandler<
       });
     }
 
-    if (
-      !accountState.recoveryExpirationDate ||
-      accountState.recoveryExpirationDate.getTime() <= Date.now()
-    ) {
-      throw new DomainException({
-        code: DomainExceptionCode.PasswordRecoveryCodeExpired,
-        message: 'Recovery code is expired',
-        extensions: [
-          { message: 'Recovery code is expired', key: 'recoveryCode' },
-        ],
-      });
-    }
-
     const newPasswordHash =
       await this.passwordService.generateHash(newPassword);
 
-    await this.usersSqlRepository.completePasswordRecovery(
-      accountState.userId,
-      newPasswordHash,
-    );
+    user.completePasswordRecovery({ recoveryCode, newPasswordHash });
+
+    await this.usersRepository.save(user);
   }
 }

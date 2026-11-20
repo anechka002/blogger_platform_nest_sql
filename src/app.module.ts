@@ -12,8 +12,29 @@ import { DomainHttpExceptionsFilter } from './core/exceptions/filters/domain-exc
 import { AllHttpExceptionsFilter } from './core/exceptions/filters/all-exceptions.filter';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { CoreConfig } from './core/core.config';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
+
+export const options: TypeOrmModuleOptions = {
+  type: 'postgres',
+  host: 'localhost',
+  port: 5432,
+  username: 'annablinova',
+  password: 'root',
+  database: 'bloggerPlatform',
+
+  // Добавляет в подключение сущности, зарегистрированные в модулях
+  // через TypeOrmModule.forFeature([SomeEntity]).
+  autoLoadEntities: true,
+
+  // При запуске приложения TypeORM сверяет структуру таблиц со свойствами Entity и пытается её синхронизировать.
+  // Удобно при разработке; для production обычно используют миграции.
+  synchronize: true,
+
+  // Выводит логи TypeORM, в том числе выполняемые SQL-запросы.
+  // Помогает разобраться, что происходит с базой.
+  logging: true,
+};
 
 @Module({
   imports: [
@@ -26,16 +47,19 @@ import { ScheduleModule } from '@nestjs/schedule';
         return { uri: uri };
       },
     }),
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      host: 'localhost',
-      port: 5432,
-      username: 'annablinova',
-      password: 'root',
-      database: 'startUser',
-      autoLoadEntities: true,
-      synchronize: true,
-    }),
+    // TypeOrmModule.forRoot({
+    //   type: 'postgres',
+    //   host: 'localhost',
+    //   port: 5432,
+    //   username: 'annablinova',
+    //   password: 'root',
+    //   database: 'startUser',
+    //   autoLoadEntities: true,
+    //   synchronize: true,
+    // }),
+
+    TypeOrmModule.forRoot(options),
+
     ThrottlerModule.forRoot([
       {
         ttl: 10000,

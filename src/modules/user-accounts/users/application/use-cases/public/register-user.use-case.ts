@@ -4,9 +4,8 @@ import { DomainException } from '../../../../../../core/exceptions/domain-except
 import { DomainExceptionCode } from '../../../../../../core/exceptions/domain-exception-codes';
 import { PasswordService } from '../../services/password.service';
 import { EmailService } from '../../../../../notifications/email.service';
-import { UsersSqlRepository } from '../../../infrastructure/users-sql.repository';
-import { randomUUID } from 'node:crypto';
-import { addHours } from 'date-fns';
+import { User } from '../../../domain/entities/user.entity';
+import { UsersRepository } from '../../../infrastructure/users.repository';
 
 export class RegisterUserCommand {
   constructor(public dto: CreateUserDto) {}
@@ -18,7 +17,7 @@ export class RegisterUserUseCase implements ICommandHandler<
   void
 > {
   constructor(
-    private readonly usersSqlRepository: UsersSqlRepository,
+    private readonly usersRepository: UsersRepository,
     private readonly passwordService: PasswordService,
     private readonly emailService: EmailService,
   ) {}
@@ -26,7 +25,7 @@ export class RegisterUserUseCase implements ICommandHandler<
   async execute({ dto }: RegisterUserCommand): Promise<void> {
     const { login, email, password } = dto;
 
-    const userByEmail = await this.usersSqlRepository.findByEmail(email);
+    const userByEmail = await this.usersRepository.findByEmail(email);
     if (userByEmail) {
       throw new DomainException({
         code: DomainExceptionCode.BadRequest,
@@ -40,7 +39,7 @@ export class RegisterUserUseCase implements ICommandHandler<
       });
     }
 
-    const userByLogin = await this.usersSqlRepository.findByLogin(login);
+    const userByLogin = await this.usersRepository.findByLogin(login);
     if (userByLogin) {
       throw new DomainException({
         code: DomainExceptionCode.BadRequest,
@@ -57,19 +56,16 @@ export class RegisterUserUseCase implements ICommandHandler<
     const passwordHash: string =
       await this.passwordService.generateHash(password);
 
-    const confirmationCode = randomUUID();
-    const confirmationExpirationDate = addHours(new Date(), 1);
-    const isConfirmed = false;
+    const user: User = User.createForRegistration({
+      login,
+      email,
+      passwordHash,
+    });
 
-    await this.usersSqlRepository.createUserWithAccountState(
-      { login, email, passwordHash },
-      isConfirmed,
-      confirmationCode,
-      confirmationExpirationDate,
-    );
+    await this.usersRepository.save(user);
 
     this.emailService
-      .sendRegistrationConfirmationEmail(email, confirmationCode)
+      .sendRegistrationConfirmationEmail(user.email, user.getConfirmationCode())
       .catch((error) =>
         console.log('Failed to send registration confirmation email', error),
       );
