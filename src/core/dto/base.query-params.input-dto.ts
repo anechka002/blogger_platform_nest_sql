@@ -3,8 +3,8 @@ import { IsEnum, IsInt, IsOptional, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 enum SortDirectionEnum {
-  Asc = 'asc',
-  Desc = 'desc',
+  Asc = 'ASC',
+  Desc = 'DESC',
 }
 
 //базовый класс для query параметров с пагинацией
@@ -33,7 +33,7 @@ export class BaseQueryParams {
 
   @ApiPropertyOptional({
     default: SortDirectionEnum.Desc,
-    enum: ['asc', 'desc'],
+    enum: SortDirectionEnum,
   })
   @IsOptional()
   @IsEnum(SortDirectionEnum)

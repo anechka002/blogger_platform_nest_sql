@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { UserRow } from '../../infrastructure/query/users-sql.query-repository';
+import { User } from '../../domain/entities/user.entity';
 
 export class UserViewModel {
   @ApiProperty({ example: '66c9f90dc6c20a7c25123456' })
@@ -14,10 +14,10 @@ export class UserViewModel {
   @ApiProperty({ example: '2026-08-28T09:15:02.723Z' })
   createdAt: Date;
 
-  static mapToView(user: UserRow): UserViewModel {
+  static mapToView(user: User): UserViewModel {
     const dto = new this();
 
-    dto.id = user.id.toString();
+    dto.id = user.id;
     dto.login = user.login;
     dto.email = user.email;
     dto.createdAt = user.createdAt;

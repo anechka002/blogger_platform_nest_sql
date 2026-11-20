@@ -1,7 +1,7 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { UsersSqlRepository } from '../../../infrastructure/users-sql.repository';
 import { DomainException } from '../../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../../core/exceptions/domain-exception-codes';
+import { UsersRepository } from '../../../infrastructure/users.repository';
 
 export class DeleteUserCommand {
   constructor(public id: string) {}
@@ -12,12 +12,12 @@ export class DeleteUserUseCase implements ICommandHandler<
   DeleteUserCommand,
   void
 > {
-  constructor(public usersSqlRepository: UsersSqlRepository) {}
+  constructor(public usersRepository: UsersRepository) {}
 
   async execute(command: DeleteUserCommand): Promise<void> {
     const id = command.id;
 
-    const user = await this.usersSqlRepository.findById(id);
+    const user = await this.usersRepository.findById(id);
     if (!user) {
       throw new DomainException({
         code: DomainExceptionCode.NotFound,
@@ -25,6 +25,8 @@ export class DeleteUserUseCase implements ICommandHandler<
       });
     }
 
-    await this.usersSqlRepository.delete(id);
+    user.makeDeleted();
+
+    await this.usersRepository.save(user);
   }
 }

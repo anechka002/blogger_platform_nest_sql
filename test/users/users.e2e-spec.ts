@@ -92,6 +92,208 @@ describe('UsersController (e2e)', () => {
 
       expect(typeof user.createdAt).toBe('string');
     });
+
+    it('should find users by login term', async () => {
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'AlphaUser',
+          password: 'Test123',
+          email: 'alpha@example.dev',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'BetaUser',
+          password: 'Test123',
+          email: 'beta@example.dev',
+        })
+        .expect(201);
+
+      const response = await request(app.getHttpServer())
+        .get('/app/sa/users')
+        .query({ searchLoginTerm: 'alpha' })
+        .auth(basicAuth.username, basicAuth.password)
+        .expect(200);
+
+      const users = response.body as PaginationViewDto<UserViewModel>;
+
+      expect(users.totalCount).toBe(1);
+      expect(users.items).toHaveLength(1);
+      expect(users.items[0].login).toBe('AlphaUser');
+    });
+
+    it('should find users by email term', async () => {
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'FirstUser',
+          password: 'Test123',
+          email: 'first@example.dev',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'SecondUser',
+          password: 'Test123',
+          email: 'target@example.dev',
+        })
+        .expect(201);
+
+      const response = await request(app.getHttpServer())
+        .get('/app/sa/users')
+        .query({ searchEmailTerm: 'TARGET' })
+        .auth(basicAuth.username, basicAuth.password)
+        .expect(200);
+
+      const users = response.body as PaginationViewDto<UserViewModel>;
+
+      expect(users.totalCount).toBe(1);
+      expect(users.items).toHaveLength(1);
+      expect(users.items[0].email).toBe('target@example.dev');
+    });
+
+    it('should sort users by login in ASC order', async () => {
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'Charlie',
+          password: 'Test123',
+          email: 'charlie@example.dev',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'Alpha',
+          password: 'Test123',
+          email: 'alpha@example.dev',
+        })
+        .expect(201);
+
+      const response = await request(app.getHttpServer())
+        .get('/app/sa/users')
+        .query({
+          sortBy: 'login',
+          sortDirection: 'ASC',
+        })
+        .auth(basicAuth.username, basicAuth.password)
+        .expect(200);
+
+      const users = response.body as PaginationViewDto<UserViewModel>;
+
+      expect(users.items.map((user) => user.login)).toEqual([
+        'Alpha',
+        'Charlie',
+      ]);
+    });
+
+    it('should sort users by login in DESC order', async () => {
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'Alpha',
+          password: 'Test123',
+          email: 'alpha@example.dev',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'Charlie',
+          password: 'Test123',
+          email: 'charlie@example.dev',
+        })
+        .expect(201);
+
+      const response = await request(app.getHttpServer())
+        .get('/app/sa/users')
+        .query({
+          sortBy: 'login',
+          sortDirection: 'DESC',
+        })
+        .auth(basicAuth.username, basicAuth.password)
+        .expect(200);
+
+      const users = response.body as PaginationViewDto<UserViewModel>;
+
+      expect(users.items.map((user) => user.login)).toEqual([
+        'Charlie',
+        'Alpha',
+      ]);
+    });
+
+    it('should return second page of users', async () => {
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'Alpha',
+          password: 'Test123',
+          email: 'alpha@example.dev',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'Beta',
+          password: 'Test123',
+          email: 'beta@example.dev',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'Charlie',
+          password: 'Test123',
+          email: 'charlie@example.dev',
+        })
+        .expect(201);
+
+      const response = await request(app.getHttpServer())
+        .get('/app/sa/users')
+        .query({
+          pageNumber: 2,
+          pageSize: 2,
+          sortBy: 'login',
+          sortDirection: 'ASC',
+        })
+        .auth(basicAuth.username, basicAuth.password)
+        .expect(200);
+
+      const users = response.body as PaginationViewDto<UserViewModel>;
+
+      expect(users).toEqual({
+        pagesCount: 2,
+        page: 2,
+        pageSize: 2,
+        totalCount: 3,
+        items: [
+          expect.objectContaining({
+            login: 'Charlie',
+            email: 'charlie@example.dev',
+          }),
+        ],
+      });
+    });
   });
 
   describe('POST /app/sa/users', () => {
@@ -125,6 +327,42 @@ describe('UsersController (e2e)', () => {
           login: '',
           password: '',
           email: '',
+        })
+        .expect(400);
+    });
+
+    it('should return 400 if email already exists', async () => {
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send(validUserDto)
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'AnotherUser',
+          password: 'Test123',
+          email: validUserDto.email,
+        })
+        .expect(400);
+    });
+
+    it('should return 400 if login already exists', async () => {
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send(validUserDto)
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: validUserDto.login,
+          password: 'Test123',
+          email: 'another@example.dev',
         })
         .expect(400);
     });
@@ -165,6 +403,26 @@ describe('UsersController (e2e)', () => {
     it('should return 404 if user does not exist', async () => {
       await request(app.getHttpServer())
         .delete(`/app/sa/users/${randomUUID()}`)
+        .auth(basicAuth.username, basicAuth.password)
+        .expect(404);
+    });
+
+    it('should return 404 when deleting user twice', async () => {
+      const createResponse = await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send(validUserDto)
+        .expect(201);
+
+      const createdUser = createResponse.body as UserViewModel;
+
+      await request(app.getHttpServer())
+        .delete(`/app/sa/users/${createdUser.id}`)
+        .auth(basicAuth.username, basicAuth.password)
+        .expect(204);
+
+      await request(app.getHttpServer())
+        .delete(`/app/sa/users/${createdUser.id}`)
         .auth(basicAuth.username, basicAuth.password)
         .expect(404);
     });

@@ -1,69 +1,90 @@
 import { Injectable } from '@nestjs/common';
-import type { UserModelType } from '../domain/user.entity';
-import { User, UserDocument } from '../domain/user.entity';
-import { InjectModel } from '@nestjs/mongoose';
-import { Types } from 'mongoose';
-import { DomainException } from '../../../../core/exceptions/domain-exceptions';
-import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
+import { InjectRepository } from '@nestjs/typeorm';
+import { User } from '../domain/entities/user.entity';
+import { Repository } from 'typeorm';
 
 @Injectable()
 export class UsersRepository {
   //инжектирование модели через DI
-  constructor(@InjectModel(User.name) private UserModel: UserModelType) {}
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
 
-  async findById(id: Types.ObjectId): Promise<UserDocument | null> {
-    // Найди документ с этим id, но только если он не помечен как удалённый.
-    return this.UserModel.findOne({
-      _id: id,
-      deletedAt: null,
+  public async findById(id: string): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: { id },
     });
   }
 
-  async save(user: UserDocument) {
-    await user.save();
+  public async save(user: User): Promise<void> {
+    await this.userRepository.save(user);
   }
 
-  async findByConfirmationCode(code: string): Promise<UserDocument | null> {
-    return this.UserModel.findOne({
-      'emailConfirmation.confirmationCode': code,
+  public async createUser(user: User): Promise<string> {
+    const savedUser = await this.userRepository.save(user);
+    return savedUser.id;
+  }
+
+  public async findByEmailIncludingDeleted(
+    email: string,
+  ): Promise<User | null> {
+    return await this.userRepository.findOne({
+      where: { email },
+      withDeleted: true,
     });
   }
 
-  async findByRecoveryCode(code: string): Promise<UserDocument | null> {
-    return this.UserModel.findOne({
-      'passwordRecovery.recoveryCode': code,
+  public async findByLoginIncludingDeleted(
+    login: string,
+  ): Promise<User | null> {
+    return await this.userRepository.findOne({
+      where: { login },
+      withDeleted: true,
     });
   }
 
-  async create(user: User): Promise<UserDocument> {
-    const userDocument = new this.UserModel(user);
-    await userDocument.save();
-    return userDocument;
+  public async findByEmail(email: string): Promise<User | null> {
+    return await this.userRepository.findOneBy({ email });
   }
 
-  async findByEmail(email: string): Promise<UserDocument | null> {
-    return this.UserModel.findOne({ email });
+  public async findByLogin(login: string): Promise<User | null> {
+    return await this.userRepository.findOneBy({ login });
   }
 
-  async findByLogin(login: string): Promise<UserDocument | null> {
-    return this.UserModel.findOne({ login });
-  }
+  // async findByConfirmationCode(code: string): Promise<UserDocument | null> {
+  //   return this.UserModel.findOne({
+  //     'emailConfirmation.confirmationCode': code,
+  //   });
+  // }
 
-  async findByLoginOrEmail(loginOrEmail: string): Promise<UserDocument | null> {
-    return this.UserModel.findOne({
-      $or: [{ login: loginOrEmail }, { email: loginOrEmail }],
-      deletedAt: null,
-    });
-  }
+  // async findByRecoveryCode(code: string): Promise<UserDocument | null> {
+  //   return this.UserModel.findOne({
+  //     'passwordRecovery.recoveryCode': code,
+  //   });
+  // }
 
-  async findOrNotFoundFail(id: Types.ObjectId): Promise<UserDocument> {
-    const user = await this.findById(id);
-    if (!user) {
-      throw new DomainException({
-        code: DomainExceptionCode.NotFound,
-        message: 'User not found',
-      });
-    }
-    return user;
-  }
+  // async create(user: User1): Promise<UserDocument> {
+  //   const userDocument = new this.UserModel(user);
+  //   await userDocument.save();
+  //   return userDocument;
+  // }
+
+  // async findByLoginOrEmail(loginOrEmail: string): Promise<UserDocument | null> {
+  //   return this.UserModel.findOne({
+  //     $or: [{ login: loginOrEmail }, { email: loginOrEmail }],
+  //     deletedAt: null,
+  //   });
+  // }
+  //
+  // async findOrNotFoundFail(id: Types.ObjectId): Promise<UserDocument> {
+  //   const user = await this.findById(id);
+  //   if (!user) {
+  //     throw new DomainException({
+  //       code: DomainExceptionCode.NotFound,
+  //       message: 'User not found',
+  //     });
+  //   }
+  //   return user;
+  // }
 }

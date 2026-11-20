@@ -3,7 +3,8 @@ import { CreateUserDto } from '../../../dto/create-user.dto';
 import { DomainException } from '../../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../../core/exceptions/domain-exception-codes';
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { UsersSqlRepository } from '../../../infrastructure/users-sql.repository';
+import { UsersRepository } from '../../../infrastructure/users.repository';
+import { User } from '../../../domain/entities/user.entity';
 
 export class CreateUserCommand {
   constructor(public dto: CreateUserDto) {}
@@ -12,12 +13,13 @@ export class CreateUserCommand {
 @CommandHandler(CreateUserCommand)
 export class CreateUserUseCase implements ICommandHandler<CreateUserCommand> {
   constructor(
-    private readonly usersSqlRepository: UsersSqlRepository,
+    private readonly usersRepository: UsersRepository,
     private readonly passwordService: PasswordService,
   ) {}
   async execute({ dto }: CreateUserCommand): Promise<string> {
     const { login, email, password } = dto;
-    const userWithEmail = await this.usersSqlRepository.findByEmail(email);
+    const userWithEmail =
+      await this.usersRepository.findByEmailIncludingDeleted(email);
     if (userWithEmail) {
       throw new DomainException({
         code: DomainExceptionCode.BadRequest,
@@ -31,7 +33,8 @@ export class CreateUserUseCase implements ICommandHandler<CreateUserCommand> {
       });
     }
 
-    const userWithLogin = await this.usersSqlRepository.findByLogin(login);
+    const userWithLogin =
+      await this.usersRepository.findByLoginIncludingDeleted(login);
     if (userWithLogin) {
       throw new DomainException({
         code: DomainExceptionCode.BadRequest,
@@ -48,14 +51,8 @@ export class CreateUserUseCase implements ICommandHandler<CreateUserCommand> {
     const passwordHash: string =
       await this.passwordService.generateHash(password);
 
-    const isConfirmed = true;
+    const user: User = User.createUser({ login, email, passwordHash });
 
-    const createdUser =
-      await this.usersSqlRepository.createUserWithAccountState(
-        { login, email, passwordHash },
-        isConfirmed,
-      );
-
-    return createdUser.id;
+    return await this.usersRepository.createUser(user);
   }
 }

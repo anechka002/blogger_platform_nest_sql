@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { User, UserSchema } from './users/domain/user.entity';
+import { User1, UserSchema } from './users/domain/user.entity';
 import { UsersController } from './users/api/users.controller';
 import { UsersRepository } from './users/infrastructure/users.repository';
 import { UsersQueryRepository } from './users/infrastructure/query/users.query-repository';
@@ -38,11 +38,16 @@ import { SessionSqlRepository } from './users/infrastructure/session-sql.reposit
 import { SessionsSqlQueryRepository } from './users/infrastructure/query/sessions-sql.query-repository';
 import { AuthSqlQueryRepository } from './users/infrastructure/query/auth-sql.query-repository';
 import { SessionsCleanupJob } from './users/infrastructure/jobs/session-cleanup.job';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from './users/domain/entities/user.entity';
+import { UserAccountState } from './users/domain/entities/user_account_state.entity';
 
 @Module({
   imports: [
     JwtModule.register({}),
-    MongooseModule.forFeature([{ name: User.name, schema: UserSchema }]),
+    TypeOrmModule.forFeature([User, UserAccountState]),
+
+    MongooseModule.forFeature([{ name: User1.name, schema: UserSchema }]),
     MongooseModule.forFeature([
       { name: SessionEntity.name, schema: SessionSchema },
     ]),

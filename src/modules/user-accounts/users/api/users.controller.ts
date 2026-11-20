@@ -23,7 +23,10 @@ import { CreateUserSwagger } from './swagger/users/create-user.swagger.decorator
 import { DeleteUserSwagger } from './swagger/users/delete-user.swagger.decorator';
 import { GetUserByIdSwagger } from './swagger/users/get-user-by-id.swagger.decorator';
 import { GetUsersSwagger } from './swagger/users/get-users.swagger.decorator';
-import { UsersSqlQueryRepository } from '../infrastructure/query/users-sql.query-repository';
+import { UsersQueryRepository } from '../infrastructure/query/users.query-repository';
+import { DomainException } from '../../../../core/exceptions/domain-exceptions';
+import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
+
 // import { Public } from '../guards/decorators/public.decorator';
 
 @Controller('/sa/users')
@@ -31,7 +34,7 @@ import { UsersSqlQueryRepository } from '../infrastructure/query/users-sql.query
 export class UsersController {
   constructor(
     private readonly commandBus: CommandBus,
-    private readonly usersSqlQueryRepository: UsersSqlQueryRepository,
+    private readonly usersQueryRepository: UsersQueryRepository,
   ) {}
 
   // @Public()
@@ -40,14 +43,10 @@ export class UsersController {
   async getAll(
     @Query() query: GetUsersQueryParams,
   ): Promise<PaginationViewDto<UserViewModel>> {
-    const result = await this.usersSqlQueryRepository.findAllUsers(query);
-
-    const items = result.users.map((u) => {
-      return UserViewModel.mapToView(u);
-    });
+    const result = await this.usersQueryRepository.findAllUsers(query);
 
     return PaginationViewDto.mapToView({
-      items,
+      items: result.users,
       totalCount: result.totalCount,
       pageSize: query.pageSize,
       page: query.pageNumber,
@@ -57,7 +56,7 @@ export class UsersController {
   @GetUserByIdSwagger()
   @Get(':id')
   async getById(@Param('id') id: string): Promise<UserViewModel> {
-    const user = await this.usersSqlQueryRepository.getByIdOrNotFoundFail(id);
+    const user = await this.usersQueryRepository.getByIdOrFail(id);
     return UserViewModel.mapToView(user);
   }
 
@@ -70,8 +69,15 @@ export class UsersController {
     const userId = await this.commandBus.execute<CreateUserCommand, string>(
       new CreateUserCommand(body),
     );
-    const user =
-      await this.usersSqlQueryRepository.getByIdOrNotFoundFail(userId);
+    const user = await this.usersQueryRepository.getUserById(userId);
+
+    if (!user) {
+      throw new DomainException({
+        code: DomainExceptionCode.NotFound,
+        message: 'User not found',
+      });
+    }
+
     return UserViewModel.mapToView(user);
   }
 

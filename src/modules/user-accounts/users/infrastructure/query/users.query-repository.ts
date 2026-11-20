@@ -1,69 +1,76 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { User } from '../../domain/user.entity';
-import type { UserModelType } from '../../domain/user.entity';
-import { UserViewModel } from '../../api/view-dto/user.view-model';
-import type { QueryFilter } from 'mongoose';
+import { Injectable } from '@nestjs/common';
 import { GetUsersQueryParams } from '../../api/input-dto/get-users-query-params.input-dto';
-import { PaginationViewDto } from '../../../../../core/dto/base.paginated.view-dto';
+import { User } from '../../domain/entities/user.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
+import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
+import { UserViewModel } from '../../api/view-dto/user.view-model';
 
 @Injectable()
 export class UsersQueryRepository {
-  constructor(@InjectModel(User.name) private UserModel: UserModelType) {}
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
 
   // Найти user по id
-  async getByIdOrNotFoundFail(id: string): Promise<UserViewModel> {
-    const user = await this.UserModel.findOne({
-      _id: id,
-      deletedAt: null,
+  public async getUserById(userId: string): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: { id: userId },
+    });
+  }
+
+  // Найти user по id или либо брось исключение
+  public async getByIdOrFail(id: string): Promise<User> {
+    const user = await this.userRepository.findOne({
+      where: { id },
     });
 
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new DomainException({
+        code: DomainExceptionCode.NotFound,
+        message: 'User not found',
+      });
     }
 
-    return UserViewModel.mapToView(user);
+    return user;
   }
 
   // Найти список пользователей согласно переданным параметрам.
-  async findAllUsers(
-    query: GetUsersQueryParams,
-  ): Promise<PaginationViewDto<UserViewModel>> {
-    // мы хотим найти только пользователей, которые не удалены.
-    const filter: QueryFilter<User> = { deletedAt: null };
+  public async findAllUsers(
+    filter: GetUsersQueryParams,
+  ): Promise<{ users: UserViewModel[]; totalCount: number }> {
+    const query = this.userRepository
+      .createQueryBuilder('u')
+      .select([
+        'u.id as id',
+        'u.login as login',
+        'u.email as email',
+        'u.createdAt as "createdAt"',
+      ]);
 
-    if (query.searchLoginTerm) {
-      // Мы проверяем, существует ли в фильтре массив $or. Если существует — используем его, если нет — создаём пустой массив.
-      filter.$or = filter.$or || [];
-      filter.$or.push({
-        login: { $regex: query.searchLoginTerm, $options: 'i' },
+    if (filter.searchEmailTerm) {
+      query.andWhere('u.email ILIKE :searchEmailTerm', {
+        searchEmailTerm: `%${filter.searchEmailTerm}%`,
       });
     }
 
-    if (query.searchEmailTerm) {
-      filter.$or = filter.$or || [];
-      filter.$or.push({
-        email: { $regex: query.searchEmailTerm, $options: 'i' },
+    if (filter.searchLoginTerm) {
+      query.andWhere('u.login ILIKE :searchLoginTerm', {
+        searchLoginTerm: `%${filter.searchLoginTerm}%`,
       });
     }
 
-    const users = await this.UserModel.find(filter)
-      .skip(query.calculateSkip())
-      .sort({ [query.sortBy]: query.sortDirection })
-      .limit(query.pageSize);
+    const totalCount = await query.getCount();
 
-    const totalCount = await this.UserModel.countDocuments(filter);
+    query
+      .orderBy(`u.${filter.sortBy}`, filter.sortDirection)
+      .limit(filter.pageSize)
+      .offset(filter.calculateSkip());
 
-    const items = users.map((user) => {
-      return UserViewModel.mapToView(user);
-    });
+    const users = await query.getRawMany<UserViewModel>();
 
-    // Мы передаём данные, из которых можно посчитать количество страниц, а сам расчёт прячем внутри mapToView.
-    return PaginationViewDto.mapToView({
-      items,
-      totalCount,
-      pageSize: query.pageSize,
-      page: query.pageNumber,
-    });
+    return { users, totalCount };
   }
 }
