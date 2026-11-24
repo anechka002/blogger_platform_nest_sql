@@ -47,9 +47,9 @@ export class JwtAdapter {
     });
 
     // decode() достаёт payload из токена.
-    const payload: RefreshTokenPayloadType =
-      await this.jwtService.decode(refreshToken);
+    const refreshTokenPayload: RefreshTokenPayloadType =
+      this.jwtService.decode(refreshToken);
 
-    return { accessToken, refreshToken, payload };
+    return { accessToken, refreshToken, refreshTokenPayload };
   }
 }

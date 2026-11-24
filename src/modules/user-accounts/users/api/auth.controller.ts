@@ -45,12 +45,12 @@ import { RefreshTokenDto } from '../guards/dto/refresh-token.dto';
 import { LogoutUserCommand } from '../application/use-cases/public/logout-user.use-case';
 import { RefreshTokenSwagger } from './swagger/auth/refresh-token.swagger.decorator';
 import { LogoutSwagger } from './swagger/auth/logout.swagger.decorator';
-import { AuthSqlQueryRepository } from '../infrastructure/query/auth-sql.query-repository';
+import { AuthQueryRepository } from '../infrastructure/query/auth.query-repository';
 
 @Controller('auth')
 export class AuthController {
   constructor(
-    private authSqlQueryRepository: AuthSqlQueryRepository,
+    private authQueryRepository: AuthQueryRepository,
     private readonly commandBus: CommandBus,
   ) {}
 
@@ -116,7 +116,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @Get('me')
   async me(@ExtractUserFromRequest() user: UserContextDto): Promise<MeViewDto> {
-    return this.authSqlQueryRepository.meOrNotFoundFail(user.id);
+    return this.authQueryRepository.meOrNotFoundFail(user.id);
   }
 
   @LoginSwagger()

@@ -1,6 +1,6 @@
 import { ApiProperty, OmitType } from '@nestjs/swagger';
-import { UserDocument } from '../../domain/user.entity';
 import { UserViewModel } from './user.view-model';
+import { User } from '../../domain/entities/user.entity';
 
 export class MeViewDto extends OmitType(UserViewModel, [
   'id',
@@ -9,7 +9,7 @@ export class MeViewDto extends OmitType(UserViewModel, [
   @ApiProperty()
   userId: string;
 
-  static mapToView(user: UserDocument): MeViewDto {
+  static mapToView(user: User): MeViewDto {
     const dto = new this();
 
     dto.userId = user.id;

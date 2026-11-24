@@ -1,51 +1,51 @@
 import { Injectable } from '@nestjs/common';
-import { SessionDocument, SessionEntity } from '../domain/session.entity';
-import type { SessionModelType } from '../domain/session.entity';
-import { InjectModel } from '@nestjs/mongoose';
+import { InjectRepository } from '@nestjs/typeorm';
+import { LessThanOrEqual, MoreThan, Not, Repository } from 'typeorm';
+import { Session } from '../domain/entities/session.entity';
 
 @Injectable()
 export class SessionRepository {
   constructor(
-    @InjectModel(SessionEntity.name)
-    private readonly SessionModel: SessionModelType,
+    @InjectRepository(Session)
+    private readonly sessionRepository: Repository<Session>,
   ) {}
 
-  async createSession(session: SessionEntity): Promise<void> {
-    const sessionDocument = new this.SessionModel(session);
-    await sessionDocument.save();
+  public async saveSession(session: Session): Promise<void> {
+    await this.sessionRepository.save(session);
   }
 
-  async saveSession(session: SessionDocument): Promise<void> {
-    await session.save();
+  async findActiveByDeviceId(deviceId: string): Promise<Session | null> {
+    return this.sessionRepository.findOne({
+      where: {
+        deviceId,
+        expirationDate: MoreThan(new Date()), // Ищем сессию, срок действия которой ещё не истёк
+      },
+    });
   }
 
-  async findByDeviceId(deviceId: string): Promise<SessionDocument | null> {
-    return await this.SessionModel.findOne({ deviceId, deletedAt: null });
+  async deleteSession(session: Session): Promise<void> {
+    await this.sessionRepository.remove(session);
   }
 
-  // Помечает удалёнными все device sessions текущего пользователя, кроме текущего устройства.
-  // Используется для endpoint-а: DELETE /security/devices
+  // Физически удаляет все сессии пользователя,
+  // кроме сессии текущего устройства.
   async deleteAllExceptCurrent({
-    deviceId,
+    currentDeviceId,
     userId,
   }: {
-    deviceId: string;
+    currentDeviceId: string;
     userId: string;
   }): Promise<void> {
-    await this.SessionModel.updateMany(
-      {
-        // Удаляет все device sessions текущего пользователя
-        userId,
-        // Но НЕ удаляем текущую session/device
-        // device_id НЕ равен текущему deviceId
-        deviceId: { $ne: deviceId },
-        deletedAt: null,
-      },
-      {
-        $set: {
-          deletedAt: new Date(),
-        },
-      },
-    );
+    await this.sessionRepository.delete({
+      userId,
+      deviceId: Not(currentDeviceId),
+    });
+  }
+
+  // Физически удаляет все сессии, срок действия которых истёк.
+  async deleteInactiveSessions(): Promise<void> {
+    await this.sessionRepository.delete({
+      expirationDate: LessThanOrEqual(new Date()), // Ищем сессию, срок истёк, сессию можно удалить.
+    });
   }
 }

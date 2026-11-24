@@ -7,12 +7,13 @@ import {
   emailConstraints,
   loginConstraints,
   passwordConstraints,
-} from '../../domain/user.entity';
+} from './user-input.constants';
 
 export class CreateUserInputDto implements CreateUserDto {
   @ApiProperty({ example: 'anna' })
   @IsString()
   @IsStringWithTrim(loginConstraints.minLength, loginConstraints.maxLength)
+  @Matches(loginConstraints.match)
   readonly login: string;
 
   @ApiProperty()
@@ -26,5 +27,6 @@ export class CreateUserInputDto implements CreateUserDto {
   @ApiProperty({ example: 'example@example.dev' })
   @Matches(emailConstraints.match)
   @IsStringWithTrim(emailConstraints.minLength, emailConstraints.maxLength)
+  @Matches(emailConstraints.match)
   readonly email: string;
 }

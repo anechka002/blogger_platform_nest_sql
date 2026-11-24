@@ -5,71 +5,76 @@ import {
   DeleteUserCommand,
   DeleteUserUseCase,
 } from '../application/use-cases/admin/delete-user.use-case';
-import { UsersSqlRepository } from '../infrastructure/users-sql.repository';
+import { UsersRepository } from '../infrastructure/users.repository';
+import { User } from '../domain/entities/user.entity';
 
 describe('DeleteUserUseCase', () => {
   let deleteUserUseCase: DeleteUserUseCase;
-  let usersSqlRepository: UsersSqlRepository;
+  let usersRepository: UsersRepository;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DeleteUserUseCase,
         {
-          provide: UsersSqlRepository,
+          provide: UsersRepository,
           useValue: {
             findById: jest.fn(),
-            delete: jest.fn(),
+            save: jest.fn(),
           },
         },
       ],
     }).compile();
 
     deleteUserUseCase = module.get(DeleteUserUseCase);
-    usersSqlRepository = module.get(UsersSqlRepository);
+    usersRepository = module.get(UsersRepository);
   });
 
-  it('should delete an existing user', async () => {
+  it('should mark an existing user as deleted and save it', async () => {
     const userId = 'user-1';
     const command = new DeleteUserCommand(userId);
-    const now = new Date();
+
+    const user = new User();
+
+    user.id = userId;
+    user.login = 'testuser';
+    user.email = 'test@example.com';
+    user.passwordHash = 'test-password-hash';
+    user.deletedAt = null;
 
     const findUserSpy = jest
-      .spyOn(usersSqlRepository, 'findById')
-      .mockResolvedValue({
-        id: userId,
-        login: 'testuser',
-        email: 'test@example.com',
-        passwordHash: 'test-password-hash',
-        createdAt: now,
-      });
+      .spyOn(usersRepository, 'findById')
+      .mockResolvedValue(user);
 
-    const deleteUserSpy = jest
-      .spyOn(usersSqlRepository, 'delete')
+    const saveUserSpy = jest
+      .spyOn(usersRepository, 'save')
       .mockResolvedValue(undefined);
 
     await deleteUserUseCase.execute(command);
 
     expect(findUserSpy).toHaveBeenCalledWith(userId);
-    expect(deleteUserSpy).toHaveBeenCalledTimes(1);
-    expect(deleteUserSpy).toHaveBeenCalledWith(userId);
+
+    expect(user.deletedAt).toBeInstanceOf(Date);
+
+    expect(saveUserSpy).toHaveBeenCalledTimes(1);
+    expect(saveUserSpy).toHaveBeenCalledWith(user);
   });
 
-  it('should throw NotFound and not delete if the user does not exist', async () => {
+  it('should throw NotFound and not save if the user does not exist', async () => {
     const userId = 'user-1';
     const command = new DeleteUserCommand(userId);
 
     const findUserSpy = jest
-      .spyOn(usersSqlRepository, 'findById')
+      .spyOn(usersRepository, 'findById')
       .mockResolvedValue(null);
 
-    const deleteUserSpy = jest.spyOn(usersSqlRepository, 'delete');
+    const saveUserSpy = jest.spyOn(usersRepository, 'save');
 
     await expect(deleteUserUseCase.execute(command)).rejects.toMatchObject({
       code: DomainExceptionCode.NotFound,
     });
 
     expect(findUserSpy).toHaveBeenCalledWith(userId);
-    expect(deleteUserSpy).not.toHaveBeenCalled();
+    expect(saveUserSpy).not.toHaveBeenCalled();
   });
 });

@@ -2,15 +2,17 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { expect, jest } from '@jest/globals';
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
 import { PasswordService } from '../application/services/password.service';
-import { UsersSqlRepository } from '../infrastructure/users-sql.repository';
 import {
   NewPasswordRecoveryCommand,
   NewPasswordRecoveryUseCase,
 } from '../application/use-cases/public/new-password-recovery.use-case';
+import { UsersRepository } from '../infrastructure/users.repository';
+import { User } from '../domain/entities/user.entity';
+import { UserAccountState } from '../domain/entities/user_account_state.entity';
 
 describe('NewPasswordRecoveryUseCase', () => {
   let newPasswordRecoveryUseCase: NewPasswordRecoveryUseCase;
-  let usersSqlRepository: UsersSqlRepository;
+  let usersRepository: UsersRepository;
   let passwordService: PasswordService;
 
   const dto = {
@@ -18,25 +20,18 @@ describe('NewPasswordRecoveryUseCase', () => {
     recoveryCode: 'recovery-code-1',
   };
 
-  const accountState = {
-    id: 'account-state-1',
-    userId: 'user-1',
-    confirmationCode: 'confirmation-code-1',
-    confirmationExpirationDate: new Date(0),
-    isConfirmed: true,
-    recoveryCode: dto.recoveryCode,
-    recoveryExpirationDate: new Date('2099-01-01T00:00:00Z'),
-  };
+  const newPasswordHash = 'new-password-hash';
+  const oneHour = 60 * 60 * 1000;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NewPasswordRecoveryUseCase,
         {
-          provide: UsersSqlRepository,
+          provide: UsersRepository,
           useValue: {
             findByRecoveryCode: jest.fn(),
-            completePasswordRecovery: jest.fn(),
+            save: jest.fn(),
           },
         },
         {
@@ -48,52 +43,75 @@ describe('NewPasswordRecoveryUseCase', () => {
       ],
     }).compile();
 
-    newPasswordRecoveryUseCase = module.get<NewPasswordRecoveryUseCase>(
-      NewPasswordRecoveryUseCase,
-    );
-    usersSqlRepository = module.get(UsersSqlRepository);
+    newPasswordRecoveryUseCase = module.get(NewPasswordRecoveryUseCase);
+
+    usersRepository = module.get(UsersRepository);
     passwordService = module.get(PasswordService);
   });
 
+  function createUserWithRecoveryState({
+    recoveryCode = dto.recoveryCode,
+    expirationDate = new Date(Date.now() + oneHour),
+  }: {
+    recoveryCode?: string | null;
+    expirationDate?: Date | null;
+  } = {}): User {
+    const user = new User();
+    const state = new UserAccountState();
+
+    user.id = 'user-1';
+    user.login = 'testuser';
+    user.email = 'test@example.com';
+    user.passwordHash = 'old-password-hash';
+
+    state.isConfirmed = true;
+    state.recoveryCode = recoveryCode;
+    state.passwordRecoveryExpiresAt = expirationDate;
+
+    state.user = user;
+    user.userAccountState = state;
+
+    return user;
+  }
+
   it('should update the password when the recovery code is valid', async () => {
     const command = new NewPasswordRecoveryCommand(dto);
-    const newPasswordHash = 'test-password-hash';
+    const user = createUserWithRecoveryState();
 
     const findByRecoveryCodeSpy = jest
-      .spyOn(usersSqlRepository, 'findByRecoveryCode')
-      .mockResolvedValue(accountState);
+      .spyOn(usersRepository, 'findByRecoveryCode')
+      .mockResolvedValue(user);
 
     const generateHashSpy = jest
       .spyOn(passwordService, 'generateHash')
       .mockResolvedValue(newPasswordHash);
 
-    const completeRecoverySpy = jest
-      .spyOn(usersSqlRepository, 'completePasswordRecovery')
+    const saveSpy = jest
+      .spyOn(usersRepository, 'save')
       .mockResolvedValue(undefined);
 
     await newPasswordRecoveryUseCase.execute(command);
 
     expect(findByRecoveryCodeSpy).toHaveBeenCalledWith(dto.recoveryCode);
+
     expect(generateHashSpy).toHaveBeenCalledWith(dto.newPassword);
-    expect(completeRecoverySpy).toHaveBeenCalledTimes(1);
-    expect(completeRecoverySpy).toHaveBeenCalledWith(
-      accountState.userId,
-      newPasswordHash,
-    );
+
+    expect(user.passwordHash).toBe(newPasswordHash);
+    expect(user.userAccountState.recoveryCode).toBeNull();
+    expect(user.userAccountState.passwordRecoveryExpiresAt).toBeNull();
+
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(saveSpy).toHaveBeenCalledWith(user);
   });
 
   it('should reject an unknown recovery code', async () => {
     const command = new NewPasswordRecoveryCommand(dto);
 
-    jest
-      .spyOn(usersSqlRepository, 'findByRecoveryCode')
-      .mockResolvedValue(null);
+    jest.spyOn(usersRepository, 'findByRecoveryCode').mockResolvedValue(null);
 
     const generateHashSpy = jest.spyOn(passwordService, 'generateHash');
-    const completeRecoverySpy = jest.spyOn(
-      usersSqlRepository,
-      'completePasswordRecovery',
-    );
+
+    const saveSpy = jest.spyOn(usersRepository, 'save');
 
     await expect(
       newPasswordRecoveryUseCase.execute(command),
@@ -103,22 +121,23 @@ describe('NewPasswordRecoveryUseCase', () => {
     });
 
     expect(generateHashSpy).not.toHaveBeenCalled();
-    expect(completeRecoverySpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 
   it('should reject an expired recovery code', async () => {
     const command = new NewPasswordRecoveryCommand(dto);
 
-    jest.spyOn(usersSqlRepository, 'findByRecoveryCode').mockResolvedValue({
-      ...accountState,
-      recoveryExpirationDate: new Date(0),
+    const user = createUserWithRecoveryState({
+      expirationDate: new Date(0),
     });
 
-    const generateHashSpy = jest.spyOn(passwordService, 'generateHash');
-    const completeRecoverySpy = jest.spyOn(
-      usersSqlRepository,
-      'completePasswordRecovery',
-    );
+    jest.spyOn(usersRepository, 'findByRecoveryCode').mockResolvedValue(user);
+
+    const generateHashSpy = jest
+      .spyOn(passwordService, 'generateHash')
+      .mockResolvedValue(newPasswordHash);
+
+    const saveSpy = jest.spyOn(usersRepository, 'save');
 
     await expect(
       newPasswordRecoveryUseCase.execute(command),
@@ -127,23 +146,28 @@ describe('NewPasswordRecoveryUseCase', () => {
       extensions: [{ key: 'recoveryCode' }],
     });
 
-    expect(generateHashSpy).not.toHaveBeenCalled();
-    expect(completeRecoverySpy).not.toHaveBeenCalled();
+    expect(generateHashSpy).toHaveBeenCalledWith(dto.newPassword);
+
+    expect(user.passwordHash).toBe('old-password-hash');
+    expect(user.userAccountState.recoveryCode).toBe(dto.recoveryCode);
+
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 
   it('should reject a recovery code with no expiration date', async () => {
     const command = new NewPasswordRecoveryCommand(dto);
 
-    jest.spyOn(usersSqlRepository, 'findByRecoveryCode').mockResolvedValue({
-      ...accountState,
-      recoveryExpirationDate: null,
+    const user = createUserWithRecoveryState({
+      expirationDate: null,
     });
 
-    const generateHashSpy = jest.spyOn(passwordService, 'generateHash');
-    const completeRecoverySpy = jest.spyOn(
-      usersSqlRepository,
-      'completePasswordRecovery',
-    );
+    jest.spyOn(usersRepository, 'findByRecoveryCode').mockResolvedValue(user);
+
+    const generateHashSpy = jest
+      .spyOn(passwordService, 'generateHash')
+      .mockResolvedValue(newPasswordHash);
+
+    const saveSpy = jest.spyOn(usersRepository, 'save');
 
     await expect(
       newPasswordRecoveryUseCase.execute(command),
@@ -152,7 +176,9 @@ describe('NewPasswordRecoveryUseCase', () => {
       extensions: [{ key: 'recoveryCode' }],
     });
 
-    expect(generateHashSpy).not.toHaveBeenCalled();
-    expect(completeRecoverySpy).not.toHaveBeenCalled();
+    expect(generateHashSpy).toHaveBeenCalledWith(dto.newPassword);
+
+    expect(user.passwordHash).toBe('old-password-hash');
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 });

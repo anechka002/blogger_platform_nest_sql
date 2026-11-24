@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { UserContextDto } from '../../guards/dto/user-context.dto';
 import { PasswordService } from './password.service';
-import { UsersSqlRepository } from '../../infrastructure/users-sql.repository';
+import { UsersRepository } from '../../infrastructure/users.repository';
 
 @Injectable()
 export class AuthService {
   constructor(
-    private usersSqlRepository: UsersSqlRepository,
+    private usersRepository: UsersRepository,
     private bcryptService: PasswordService,
   ) {}
 
@@ -14,7 +14,7 @@ export class AuthService {
     loginOrEmail: string,
     password: string,
   ): Promise<UserContextDto | null> {
-    const user = await this.usersSqlRepository.findByLoginOrEmail(loginOrEmail);
+    const user = await this.usersRepository.findByLoginOrEmail(loginOrEmail);
 
     if (!user) {
       return null;
@@ -29,6 +29,6 @@ export class AuthService {
       return null;
     }
 
-    return { id: user.id.toString() };
+    return { id: user.id };
   }
 }

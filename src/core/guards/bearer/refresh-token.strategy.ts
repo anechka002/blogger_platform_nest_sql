@@ -3,9 +3,9 @@ import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { UserAccountsConfig } from '../../../modules/user-accounts/users/config/user-accounts.config';
-import { SessionSqlRepository } from '../../../modules/user-accounts/users/infrastructure/session-sql.repository';
 import { DomainException } from '../../exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../exceptions/domain-exception-codes';
+import { SessionRepository } from '../../../modules/user-accounts/users/infrastructure/session.repository';
 
 type RefreshTokenPayload = {
   userId: string;
@@ -21,7 +21,7 @@ export class RefreshTokenStrategy extends PassportStrategy(
 ) {
   constructor(
     usersAccountsConfig: UserAccountsConfig,
-    private readonly sessionSqlRepository: SessionSqlRepository,
+    private readonly sessionRepository: SessionRepository,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
@@ -43,7 +43,7 @@ export class RefreshTokenStrategy extends PassportStrategy(
   }
 
   async validate(payload: RefreshTokenPayload) {
-    const session = await this.sessionSqlRepository.findActiveByDeviceId(
+    const session = await this.sessionRepository.findActiveByDeviceId(
       payload.deviceId,
     );
 

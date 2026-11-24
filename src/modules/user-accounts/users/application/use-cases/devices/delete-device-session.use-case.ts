@@ -1,7 +1,7 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { DomainException } from '../../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../../core/exceptions/domain-exception-codes';
-import { SessionSqlRepository } from '../../../infrastructure/session-sql.repository';
+import { SessionRepository } from '../../../infrastructure/session.repository';
 
 export class DeleteDeviceSessionCommand {
   constructor(
@@ -15,10 +15,10 @@ export class DeleteDeviceSessionUseCase implements ICommandHandler<
   DeleteDeviceSessionCommand,
   void
 > {
-  constructor(private readonly sessionSqlRepository: SessionSqlRepository) {}
+  constructor(private readonly sessionRepository: SessionRepository) {}
 
   async execute(dto: DeleteDeviceSessionCommand): Promise<void> {
-    const session = await this.sessionSqlRepository.findActiveByDeviceId(
+    const session = await this.sessionRepository.findActiveByDeviceId(
       dto.targetDeviceId,
     );
 
@@ -36,6 +36,6 @@ export class DeleteDeviceSessionUseCase implements ICommandHandler<
       });
     }
 
-    await this.sessionSqlRepository.deleteSession(session.deviceId);
+    await this.sessionRepository.deleteSession(session);
   }
 }

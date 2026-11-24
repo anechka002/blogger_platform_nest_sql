@@ -1,3 +1,4 @@
+import { OneToMany } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { Column, Entity, OneToOne } from 'typeorm';
 import { BaseDBEntity } from './baseDBEntity';
@@ -7,6 +8,7 @@ import { DomainException } from '../../../../../core/exceptions/domain-exception
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
 import { randomUUID } from 'node:crypto';
 import { addHours } from 'date-fns';
+// import { Session } from './session.entity';
 
 @Entity()
 export class User extends BaseDBEntity {
@@ -23,6 +25,9 @@ export class User extends BaseDBEntity {
     cascade: ['insert', 'update'],
   })
   userAccountState: Relation<UserAccountState>;
+
+  // @OneToMany(() => Session, (session) => session.user, {})
+  // sessions: Relation<Session[]>;
 
   // Создаёт пользователя через администратора с уже подтверждённым email.
   static createUser(dto: CreateUserDomainDto): User {

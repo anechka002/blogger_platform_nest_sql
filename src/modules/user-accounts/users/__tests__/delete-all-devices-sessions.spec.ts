@@ -1,58 +1,84 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { expect, jest } from '@jest/globals';
+import { SessionRepository } from '../infrastructure/session.repository';
 import {
   DeleteAllDevicesSessionsCommand,
   DeleteAllDevicesSessionsUseCase,
 } from '../application/use-cases/devices/delete-all-devices-sessions.use-case';
-import { SessionSqlRepository } from '../infrastructure/session-sql.repository';
 
-describe('DeleteAllDeviceSessionUseCase', () => {
+describe('DeleteAllDevicesSessionsUseCase', () => {
   let deleteAllDevicesSessionsUseCase: DeleteAllDevicesSessionsUseCase;
-  let sessionSqlRepository: SessionSqlRepository;
+  let sessionRepository: SessionRepository;
+
+  const currentUserId = 'user-1';
+  const currentDeviceId = 'device-1';
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        // Nest создаст экземпляр use case.
         DeleteAllDevicesSessionsUseCase,
-
-        // Вместо настоящего репозитория передаст эту заглушку.
         {
-          provide: SessionSqlRepository,
+          provide: SessionRepository,
           useValue: {
             deleteAllExceptCurrent: jest.fn(),
           },
         },
       ],
-    }).compile(); // собирает описанный тестовый модуль
+    }).compile();
 
-    // Получаем use case и ту же заглушку, которая передана ему.
-    // настоящий экземпляр use case;
     deleteAllDevicesSessionsUseCase =
       module.get<DeleteAllDevicesSessionsUseCase>(
         DeleteAllDevicesSessionsUseCase,
       );
-    // заглушку репозитория блогов;
-    sessionSqlRepository =
-      module.get<SessionSqlRepository>(SessionSqlRepository);
+
+    sessionRepository = module.get<SessionRepository>(SessionRepository);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('should delete all user sessions except the current one', async () => {
-    const userId = 'userId-1';
-    const deviceId = 'deviceId-1';
-
-    const command = new DeleteAllDevicesSessionsCommand(userId, deviceId);
+    const command = new DeleteAllDevicesSessionsCommand(
+      currentUserId,
+      currentDeviceId,
+    );
 
     const deleteSessionsSpy = jest
-      .spyOn(sessionSqlRepository, 'deleteAllExceptCurrent')
+      .spyOn(sessionRepository, 'deleteAllExceptCurrent')
       .mockResolvedValue(undefined);
 
     await deleteAllDevicesSessionsUseCase.execute(command);
 
     expect(deleteSessionsSpy).toHaveBeenCalledTimes(1);
+
     expect(deleteSessionsSpy).toHaveBeenCalledWith({
-      userId,
-      deviceId,
+      userId: currentUserId,
+      currentDeviceId,
+    });
+  });
+
+  it('should throw when deleting sessions fails', async () => {
+    const command = new DeleteAllDevicesSessionsCommand(
+      currentUserId,
+      currentDeviceId,
+    );
+
+    const error = new Error('Sessions deletion failed');
+
+    const deleteSessionsSpy = jest
+      .spyOn(sessionRepository, 'deleteAllExceptCurrent')
+      .mockRejectedValue(error);
+
+    await expect(deleteAllDevicesSessionsUseCase.execute(command)).rejects.toBe(
+      error,
+    );
+
+    expect(deleteSessionsSpy).toHaveBeenCalledTimes(1);
+
+    expect(deleteSessionsSpy).toHaveBeenCalledWith({
+      userId: currentUserId,
+      currentDeviceId,
     });
   });
 });

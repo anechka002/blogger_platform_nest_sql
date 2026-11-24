@@ -1,26 +1,35 @@
-import { InjectModel } from '@nestjs/mongoose';
-import { SessionEntity } from '../../domain/session.entity';
-import type { SessionModelType } from '../../domain/session.entity';
 import { Injectable } from '@nestjs/common';
 import { DeviceSessionViewDto } from '../../api/view-dto/device-session.view-dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Session } from '../../domain/entities/session.entity';
 
 @Injectable()
 export class SessionsQueryRepository {
   constructor(
-    @InjectModel(SessionEntity.name) private SessionModel: SessionModelType,
+    @InjectRepository(Session)
+    private readonly sessionRepository: Repository<Session>,
   ) {}
 
   // Возвращает список всех активных устройств пользователя.
   async getAllDevices(userId: string): Promise<DeviceSessionViewDto[]> {
     // Ищем все активные sessions пользователя.
-    // exp > текущей даты означает, что session ещё не протухла.
-    const devices = await this.SessionModel.find({
-      userId: userId,
-      expirationDate: { $gt: new Date() },
-      deletedAt: null,
-    }).lean();
+    // expirationDate > текущей даты означает, что session ещё не протухла.
+    const query = this.sessionRepository
+      .createQueryBuilder('s')
+      .select([
+        's.ipAddress as ip',
+        's.deviceName as title',
+        's.issuedAt as "lastActiveDate"',
+        's.deviceId as "deviceId"',
+      ])
+      // Получаем сессии только текущего пользователя.
+      .where('s.userId = :userId', { userId })
+      // Не возвращаем сессии, срок действия которых уже истёк.
+      .andWhere('s.expirationDate > :now', {
+        now: new Date(),
+      });
 
-    // Преобразуем документы БД в View Model для ответа клиенту.
-    return devices.map((d) => DeviceSessionViewDto.mapToView(d));
+    return await query.getRawMany<DeviceSessionViewDto>();
   }
 }

@@ -1,33 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { UserExternalDto } from './external-dto/user.external-dto';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import { UserRow } from '../query/users-sql.query-repository';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
-
-export type UserWithConfirmationRow = UserRow & {
-  isConfirmed: boolean;
-};
+import { User } from '../../domain/entities/user.entity';
 
 @Injectable()
 export class UsersExternalQueryRepository {
-  constructor(@InjectDataSource() protected dataSource: DataSource) {}
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
 
   async getByIdOrNotFoundFail(id: string): Promise<UserExternalDto> {
-    const result = await this.dataSource.query<UserWithConfirmationRow[]>(
-      `
-      SELECT u.*, uas."isConfirmed"
-      FROM public.users as u
-      JOIN public.user_account_state as uas 
-        ON uas."userId" = u.id
-      WHERE u.id = $1
-        AND u."deletedAt" IS NULL
-    `,
-      [id],
-    );
-
-    const user = result[0];
+    const user = await this.userRepository.findOne({
+      where: { id },
+      relations: {
+        userAccountState: true,
+      },
+    });
 
     if (!user) {
       throw new DomainException({

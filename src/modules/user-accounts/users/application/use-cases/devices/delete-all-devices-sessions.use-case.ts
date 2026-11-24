@@ -1,5 +1,5 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { SessionSqlRepository } from '../../../infrastructure/session-sql.repository';
+import { SessionRepository } from '../../../infrastructure/session.repository';
 
 export class DeleteAllDevicesSessionsCommand {
   constructor(
@@ -13,12 +13,12 @@ export class DeleteAllDevicesSessionsUseCase implements ICommandHandler<
   DeleteAllDevicesSessionsCommand,
   void
 > {
-  constructor(public sessionSqlRepository: SessionSqlRepository) {}
+  constructor(public sessionRepository: SessionRepository) {}
 
   async execute(dto: DeleteAllDevicesSessionsCommand): Promise<void> {
-    await this.sessionSqlRepository.deleteAllExceptCurrent({
-      deviceId: dto.currentDeviceId,
+    await this.sessionRepository.deleteAllExceptCurrent({
       userId: dto.currentUserId,
+      currentDeviceId: dto.currentDeviceId,
     });
   }
 }

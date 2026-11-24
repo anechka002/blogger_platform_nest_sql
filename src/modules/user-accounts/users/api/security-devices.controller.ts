@@ -17,14 +17,14 @@ import { DeleteAllDevicesSessionsCommand } from '../application/use-cases/device
 import { GetDevicesWithActiveSessionsSwagger } from './swagger/devices/get-all-devices.swagger.decorator';
 import { DeleteAllDevicesSwagger } from './swagger/devices/delete-all-devices.swagger.decorator';
 import { DeleteDeviceSessionSwagger } from './swagger/devices/delete-device-session.swagger.decorator';
-import { SessionsSqlQueryRepository } from '../infrastructure/query/sessions-sql.query-repository';
+import { SessionsQueryRepository } from '../infrastructure/query/sessions.query-repository';
 
 @Controller('security/devices')
 @UseGuards(RefreshTokenAuthGuard)
 export class SecurityDevicesController {
   constructor(
     private readonly commandBus: CommandBus,
-    private sessionSqlQueryRepository: SessionsSqlQueryRepository,
+    private sessionQueryRepository: SessionsQueryRepository,
   ) {}
 
   @GetDevicesWithActiveSessionsSwagger()
@@ -32,9 +32,7 @@ export class SecurityDevicesController {
   async getAll(
     @RefreshTokenInfo() refreshTokenInfo: RefreshTokenDto,
   ): Promise<DeviceSessionViewDto[]> {
-    return this.sessionSqlQueryRepository.getAllDevices(
-      refreshTokenInfo.userId,
-    );
+    return this.sessionQueryRepository.getAllDevices(refreshTokenInfo.userId);
   }
 
   @DeleteDeviceSessionSwagger()

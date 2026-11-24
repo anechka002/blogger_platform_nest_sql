@@ -2,7 +2,8 @@ import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { JwtAdapter } from '../../services/jwt/jwt.adapter';
 import { randomUUID } from 'node:crypto';
 import { TokensPairType } from '../../../../../../core/types/tokens-pair.type';
-import { SessionSqlRepository } from '../../../infrastructure/session-sql.repository';
+import { SessionRepository } from '../../../infrastructure/session.repository';
+import { Session } from '../../../domain/entities/session.entity';
 
 type LoginUserCommandParams = {
   userId: string;
@@ -20,8 +21,8 @@ export class LoginUserUseCase implements ICommandHandler<
   TokensPairType
 > {
   constructor(
-    private jwtAdapter: JwtAdapter,
-    private sessionSqlRepository: SessionSqlRepository,
+    private readonly jwtAdapter: JwtAdapter,
+    private readonly sessionRepository: SessionRepository,
   ) {}
 
   async execute(command: LoginUserCommand): Promise<TokensPairType> {
@@ -29,22 +30,22 @@ export class LoginUserUseCase implements ICommandHandler<
 
     const deviceId = randomUUID();
 
-    const { accessToken, refreshToken, payload } =
+    const { accessToken, refreshToken, refreshTokenPayload } =
       await this.jwtAdapter.createAccessAndRefreshTokens({
         userId,
         deviceId,
       });
 
-    const session = {
+    const userSession: Session = Session.createUserSession({
       deviceId,
       userId,
       deviceName,
-      ip: ipAddress,
-      expirationDate: new Date(payload.exp * 1000),
-      issuedAt: new Date(payload.iat * 1000),
-    };
+      ipAddress,
+      issuedAt: new Date(refreshTokenPayload.iat * 1000),
+      expirationDate: new Date(refreshTokenPayload.exp * 1000),
+    });
 
-    await this.sessionSqlRepository.createSession(session);
+    await this.sessionRepository.saveSession(userSession);
 
     return { accessToken, refreshToken };
   }

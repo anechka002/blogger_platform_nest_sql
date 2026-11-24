@@ -1,7 +1,7 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { DomainException } from '../../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../../core/exceptions/domain-exception-codes';
-import { SessionSqlRepository } from '../../../infrastructure/session-sql.repository';
+import { SessionRepository } from '../../../infrastructure/session.repository';
 
 export class LogoutUserCommand {
   constructor(
@@ -14,39 +14,29 @@ export class LogoutUserUseCase implements ICommandHandler<
   LogoutUserCommand,
   void
 > {
-  constructor(private sessionSqlRepository: SessionSqlRepository) {}
+  constructor(private sessionRepository: SessionRepository) {}
 
   async execute(command: LogoutUserCommand): Promise<void> {
     const { userId, deviceId, oldIat } = command.dto;
 
-    // Ищем активную session текущего устройства.
-    const session =
-      await this.sessionSqlRepository.findActiveByDeviceId(deviceId);
-    if (!session) {
+    // Ищем активную session текущего устройства
+    const session = await this.sessionRepository.findActiveByDeviceId(deviceId);
+
+    // Проверяем, что сессия существует и принадлежит пользователю из refresh token.
+    if (!session || session.userId !== userId) {
       throw new DomainException({
         code: DomainExceptionCode.Unauthorized,
         message: 'Unauthorized user',
       });
     }
 
-    // Проверяем, что session принадлежит пользователю из refresh token.
-    if (session.userId !== userId) {
-      throw new DomainException({
-        code: DomainExceptionCode.Unauthorized,
-        message: 'Unauthorized',
-      });
-    }
-
-    // Проверяем, что logout выполняется по актуальному refresh token.
+    // Преобразуем iat пришедшего refresh token из секунд в Date.
     const issuedAt = new Date(oldIat * 1000);
-    if (session.issuedAt.getTime() !== issuedAt.getTime()) {
-      throw new DomainException({
-        code: DomainExceptionCode.Unauthorized,
-        message: 'Unauthorized',
-      });
-    }
 
-    // Завершаем текущую device session.
-    await this.sessionSqlRepository.deleteSession(session.deviceId);
+    // Проверяем, что logout выполняется по последнему refresh token.
+    session.validateRefreshTokenIssuedAt(issuedAt);
+
+    // Удаляем сессию текущего устройства.
+    await this.sessionRepository.deleteSession(session);
   }
 }

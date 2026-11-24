@@ -1,4 +1,4 @@
-import { UserWithConfirmationRow } from '../users.external-query-repository';
+import { User } from '../../../domain/entities/user.entity';
 
 export class UserExternalDto {
   id: string;
@@ -7,14 +7,14 @@ export class UserExternalDto {
   createdAt: Date;
   isEmailConfirmed: boolean;
 
-  static mapToView(user: UserWithConfirmationRow): UserExternalDto {
+  static mapToView(user: User): UserExternalDto {
     const dto = new UserExternalDto();
 
     dto.email = user.email;
     dto.login = user.login;
     dto.id = user.id;
     dto.createdAt = user.createdAt;
-    dto.isEmailConfirmed = user.isConfirmed;
+    dto.isEmailConfirmed = user.userAccountState.isConfirmed;
 
     return dto;
   }

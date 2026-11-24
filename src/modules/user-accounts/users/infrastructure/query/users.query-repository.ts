@@ -6,6 +6,7 @@ import { Repository } from 'typeorm';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
 import { UserViewModel } from '../../api/view-dto/user.view-model';
+import { UserSortBy } from '../../api/input-dto/user-sort-by';
 
 @Injectable()
 export class UsersQueryRepository {
@@ -50,22 +51,43 @@ export class UsersQueryRepository {
         'u.createdAt as "createdAt"',
       ]);
 
-    if (filter.searchEmailTerm) {
-      query.andWhere('u.email ILIKE :searchEmailTerm', {
-        searchEmailTerm: `%${filter.searchEmailTerm}%`,
-      });
-    }
+    const searchConditions: string[] = [];
+
+    const searchParameters: {
+      searchLoginTerm?: string;
+      searchEmailTerm?: string;
+    } = {};
 
     if (filter.searchLoginTerm) {
-      query.andWhere('u.login ILIKE :searchLoginTerm', {
-        searchLoginTerm: `%${filter.searchLoginTerm}%`,
-      });
+      searchConditions.push('u.login ILIKE :searchLoginTerm');
+      searchParameters.searchLoginTerm = `%${filter.searchLoginTerm}%`;
     }
 
+    if (filter.searchEmailTerm) {
+      searchConditions.push('u.email ILIKE :searchEmailTerm');
+      searchParameters.searchEmailTerm = `%${filter.searchEmailTerm}%`;
+    }
+
+    // Объединяем поиск по логину и email через OR.
+    if (searchConditions.length > 0) {
+      query.andWhere(`(${searchConditions.join(' OR ')})`, searchParameters);
+    }
+
+    // Считаем количество пользователей до применения пагинации.
     const totalCount = await query.getCount();
 
+    // HTTP принимает asc/desc,
+    // а TypeORM ожидает ASC/DESC.
+    const sortDirection = filter.sortDirection.toUpperCase() as 'ASC' | 'DESC';
+
+    // Правило сортировки для текстовых полей.
+    const collation =
+      filter.sortBy === UserSortBy.Login || filter.sortBy === UserSortBy.Email
+        ? ' COLLATE "C"'
+        : '';
+
     query
-      .orderBy(`u.${filter.sortBy}`, filter.sortDirection)
+      .orderBy(`u.${filter.sortBy}${collation}`, sortDirection)
       .limit(filter.pageSize)
       .offset(filter.calculateSkip());
 

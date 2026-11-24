@@ -1,85 +1,90 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { expect, jest } from '@jest/globals';
-import { SessionSqlRepository } from '../infrastructure/session-sql.repository';
+import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
+import { SessionRepository } from '../infrastructure/session.repository';
+import { Session } from '../domain/entities/session.entity';
 import {
   DeleteDeviceSessionCommand,
   DeleteDeviceSessionUseCase,
 } from '../application/use-cases/devices/delete-device-session.use-case';
-import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
 
 describe('DeleteDeviceSessionUseCase', () => {
   let deleteDeviceSessionUseCase: DeleteDeviceSessionUseCase;
-  let sessionSqlRepository: SessionSqlRepository;
+  let sessionRepository: SessionRepository;
+
+  const currentUserId = 'user-1';
+  const deviceId = 'device-1';
+
+  const createSession = (sessionUserId: string = currentUserId): Session => {
+    const now = new Date();
+
+    return Session.createUserSession({
+      userId: sessionUserId,
+      deviceId,
+      deviceName: 'Test device',
+      ipAddress: '127.0.0.1',
+      issuedAt: now,
+      expirationDate: new Date(now.getTime() + 60_000),
+    });
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        // Nest создаст экземпляр use case.
         DeleteDeviceSessionUseCase,
-
-        // Вместо настоящего репозитория передаст эту заглушку.
         {
-          provide: SessionSqlRepository,
+          provide: SessionRepository,
           useValue: {
             findActiveByDeviceId: jest.fn(),
             deleteSession: jest.fn(),
           },
         },
       ],
-    }).compile(); // собирает описанный тестовый модуль
+    }).compile();
 
-    // Получаем use case и ту же заглушку, которая передана ему.
-    // настоящий экземпляр use case;
     deleteDeviceSessionUseCase = module.get<DeleteDeviceSessionUseCase>(
       DeleteDeviceSessionUseCase,
     );
-    // заглушку репозитория блогов;
-    sessionSqlRepository =
-      module.get<SessionSqlRepository>(SessionSqlRepository);
+
+    sessionRepository = module.get<SessionRepository>(SessionRepository);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
   it('should delete a device session owned by the user', async () => {
-    const userId = 'userId-1';
-    const deviceId = 'deviceId-1';
-    const now = new Date();
+    const command = new DeleteDeviceSessionCommand(deviceId, currentUserId);
 
-    const command = new DeleteDeviceSessionCommand(deviceId, userId);
+    const session = createSession();
 
     const findSessionSpy = jest
-      .spyOn(sessionSqlRepository, 'findActiveByDeviceId')
-      .mockResolvedValue({
-        deviceId,
-        userId,
-        deviceName: 'Test device',
-        ip: '127.0.0.1',
-        issuedAt: now,
-        expirationDate: new Date(now.getTime() + 60_000),
-        createdAt: now,
-        updatedAt: now,
-        deletedAt: null,
-      });
+      .spyOn(sessionRepository, 'findActiveByDeviceId')
+      .mockResolvedValue(session);
 
-    const deleteSessionsSpy = jest
-      .spyOn(sessionSqlRepository, 'deleteSession')
+    const deleteSessionSpy = jest
+      .spyOn(sessionRepository, 'deleteSession')
       .mockResolvedValue(undefined);
 
     await deleteDeviceSessionUseCase.execute(command);
 
+    expect(findSessionSpy).toHaveBeenCalledTimes(1);
     expect(findSessionSpy).toHaveBeenCalledWith(deviceId);
-    expect(deleteSessionsSpy).toHaveBeenCalledTimes(1);
-    expect(deleteSessionsSpy).toHaveBeenCalledWith(deviceId);
+
+    expect(deleteSessionSpy).toHaveBeenCalledTimes(1);
+
+    // В репозиторий передаётся найденная сущность Session.
+    expect(deleteSessionSpy).toHaveBeenCalledWith(session);
   });
 
   it('should throw NotFound when the device session does not exist', async () => {
-    const deviceId = 'device-1';
-    const userId = 'user-1';
-    const command = new DeleteDeviceSessionCommand(deviceId, userId);
+    const command = new DeleteDeviceSessionCommand(deviceId, currentUserId);
 
     const findSessionSpy = jest
-      .spyOn(sessionSqlRepository, 'findActiveByDeviceId')
+      .spyOn(sessionRepository, 'findActiveByDeviceId')
       .mockResolvedValue(null);
 
-    const deleteSessionSpy = jest.spyOn(sessionSqlRepository, 'deleteSession');
+    const deleteSessionSpy = jest.spyOn(sessionRepository, 'deleteSession');
 
     await expect(
       deleteDeviceSessionUseCase.execute(command),
@@ -92,25 +97,15 @@ describe('DeleteDeviceSessionUseCase', () => {
   });
 
   it('should throw Forbidden when the device session belongs to another user', async () => {
-    const deviceId = 'device-1';
-    const currentUserId = 'user-1';
-    const now = new Date();
-
     const command = new DeleteDeviceSessionCommand(deviceId, currentUserId);
 
-    jest.spyOn(sessionSqlRepository, 'findActiveByDeviceId').mockResolvedValue({
-      deviceId,
-      userId: 'user-2',
-      deviceName: 'Test device',
-      ip: '127.0.0.1',
-      issuedAt: now,
-      expirationDate: new Date(now.getTime() + 60_000),
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-    });
+    const session = createSession('user-2');
 
-    const deleteSessionSpy = jest.spyOn(sessionSqlRepository, 'deleteSession');
+    const findSessionSpy = jest
+      .spyOn(sessionRepository, 'findActiveByDeviceId')
+      .mockResolvedValue(session);
+
+    const deleteSessionSpy = jest.spyOn(sessionRepository, 'deleteSession');
 
     await expect(
       deleteDeviceSessionUseCase.execute(command),
@@ -118,6 +113,29 @@ describe('DeleteDeviceSessionUseCase', () => {
       code: DomainExceptionCode.Forbidden,
     });
 
+    expect(findSessionSpy).toHaveBeenCalledWith(deviceId);
     expect(deleteSessionSpy).not.toHaveBeenCalled();
+  });
+
+  it('should throw when session deletion fails', async () => {
+    const command = new DeleteDeviceSessionCommand(deviceId, currentUserId);
+
+    const session = createSession();
+    const error = new Error('Session deletion failed');
+
+    jest
+      .spyOn(sessionRepository, 'findActiveByDeviceId')
+      .mockResolvedValue(session);
+
+    const deleteSessionSpy = jest
+      .spyOn(sessionRepository, 'deleteSession')
+      .mockRejectedValue(error);
+
+    await expect(deleteDeviceSessionUseCase.execute(command)).rejects.toBe(
+      error,
+    );
+
+    expect(deleteSessionSpy).toHaveBeenCalledTimes(1);
+    expect(deleteSessionSpy).toHaveBeenCalledWith(session);
   });
 });

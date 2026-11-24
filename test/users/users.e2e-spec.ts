@@ -166,9 +166,9 @@ describe('UsersController (e2e)', () => {
         .post('/app/sa/users')
         .auth(basicAuth.username, basicAuth.password)
         .send({
-          login: 'Charlie',
+          login: 'log02',
           password: 'Test123',
-          email: 'charlie@example.dev',
+          email: 'log02@example.dev',
         })
         .expect(201);
 
@@ -176,9 +176,19 @@ describe('UsersController (e2e)', () => {
         .post('/app/sa/users')
         .auth(basicAuth.username, basicAuth.password)
         .send({
-          login: 'Alpha',
+          login: 'loSer',
           password: 'Test123',
-          email: 'alpha@example.dev',
+          email: 'loser@example.dev',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'log01',
+          password: 'Test123',
+          email: 'log01@example.dev',
         })
         .expect(201);
 
@@ -186,16 +196,19 @@ describe('UsersController (e2e)', () => {
         .get('/app/sa/users')
         .query({
           sortBy: 'login',
-          sortDirection: 'ASC',
+          sortDirection: 'asc',
         })
         .auth(basicAuth.username, basicAuth.password)
         .expect(200);
 
       const users = response.body as PaginationViewDto<UserViewModel>;
 
+      expect(users.totalCount).toBe(3);
+
       expect(users.items.map((user) => user.login)).toEqual([
-        'Alpha',
-        'Charlie',
+        'loSer',
+        'log01',
+        'log02',
       ]);
     });
 
@@ -204,9 +217,9 @@ describe('UsersController (e2e)', () => {
         .post('/app/sa/users')
         .auth(basicAuth.username, basicAuth.password)
         .send({
-          login: 'Alpha',
+          login: 'log01',
           password: 'Test123',
-          email: 'alpha@example.dev',
+          email: 'log01@example.dev',
         })
         .expect(201);
 
@@ -214,9 +227,19 @@ describe('UsersController (e2e)', () => {
         .post('/app/sa/users')
         .auth(basicAuth.username, basicAuth.password)
         .send({
-          login: 'Charlie',
+          login: 'loSer',
           password: 'Test123',
-          email: 'charlie@example.dev',
+          email: 'loser@example.dev',
+        })
+        .expect(201);
+
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'log02',
+          password: 'Test123',
+          email: 'log02@example.dev',
         })
         .expect(201);
 
@@ -224,16 +247,19 @@ describe('UsersController (e2e)', () => {
         .get('/app/sa/users')
         .query({
           sortBy: 'login',
-          sortDirection: 'DESC',
+          sortDirection: 'desc',
         })
         .auth(basicAuth.username, basicAuth.password)
         .expect(200);
 
       const users = response.body as PaginationViewDto<UserViewModel>;
 
+      expect(users.totalCount).toBe(3);
+
       expect(users.items.map((user) => user.login)).toEqual([
-        'Charlie',
-        'Alpha',
+        'log02',
+        'log01',
+        'loSer',
       ]);
     });
 
@@ -274,25 +300,82 @@ describe('UsersController (e2e)', () => {
           pageNumber: 2,
           pageSize: 2,
           sortBy: 'login',
-          sortDirection: 'ASC',
+          sortDirection: 'asc',
         })
         .auth(basicAuth.username, basicAuth.password)
         .expect(200);
 
       const users = response.body as PaginationViewDto<UserViewModel>;
 
-      expect(users).toEqual({
-        pagesCount: 2,
-        page: 2,
-        pageSize: 2,
-        totalCount: 3,
-        items: [
-          expect.objectContaining({
-            login: 'Charlie',
-            email: 'charlie@example.dev',
-          }),
-        ],
-      });
+      expect(users.pagesCount).toBe(2);
+      expect(users.page).toBe(2);
+      expect(users.pageSize).toBe(2);
+      expect(users.totalCount).toBe(3);
+      expect(users.items).toHaveLength(1);
+
+      expect(users.items[0]).toEqual(
+        expect.objectContaining({
+          login: 'Charlie',
+          email: 'charlie@example.dev',
+        }),
+      );
+    });
+
+    it('should find users by login or email term', async () => {
+      // Подходит только по login: содержит "seR".
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'loSer',
+          password: 'Test123',
+          email: 'first@example.dev',
+        })
+        .expect(201);
+
+      // Подходит только по email: содержит ".com".
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'log01',
+          password: 'Test123',
+          email: 'second@example.com',
+        })
+        .expect(201);
+
+      // Не подходит ни по login, ни по email.
+      await request(app.getHttpServer())
+        .post('/app/sa/users')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({
+          login: 'Alpha',
+          password: 'Test123',
+          email: 'alpha@example.dev',
+        })
+        .expect(201);
+
+      const response = await request(app.getHttpServer())
+        .get('/app/sa/users')
+        .query({
+          pageSize: 15,
+          pageNumber: 1,
+          searchLoginTerm: 'seR',
+          searchEmailTerm: '.com',
+          sortBy: 'login',
+          sortDirection: 'asc',
+        })
+        .auth(basicAuth.username, basicAuth.password)
+        .expect(200);
+
+      const users = response.body as PaginationViewDto<UserViewModel>;
+
+      // Проверяем OR:
+      // login содержит "seR" ИЛИ email содержит ".com".
+      expect(users.totalCount).toBe(2);
+      expect(users.items).toHaveLength(2);
+
+      expect(users.items.map((user) => user.login)).toEqual(['loSer', 'log01']);
     });
   });
 

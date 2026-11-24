@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { SessionEntity } from '../../domain/session.entity';
+import { Session } from '../../domain/entities/session.entity';
 
 export class DeviceSessionViewDto {
   @ApiProperty({
@@ -24,10 +24,10 @@ export class DeviceSessionViewDto {
   })
   deviceId: string;
 
-  static mapToView(session: SessionEntity): DeviceSessionViewDto {
+  static mapToView(session: Session): DeviceSessionViewDto {
     const dto = new this();
 
-    dto.ip = session.ip;
+    dto.ip = session.ipAddress;
     dto.deviceId = session.deviceId;
     dto.title = session.deviceName;
     dto.lastActiveDate = session.issuedAt.toISOString();
