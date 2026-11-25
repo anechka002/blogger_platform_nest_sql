@@ -5,6 +5,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { User } from './user.entity';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
@@ -17,7 +18,7 @@ export class Session {
   @Column({ type: 'uuid', unique: true })
   deviceId: string;
 
-  @Column({ type: 'varchar', length: 50 })
+  @Column({ type: 'text' })
   deviceName: string;
 
   @Column({ type: 'varchar' })
@@ -43,7 +44,7 @@ export class Session {
     onDelete: 'CASCADE', // при физическом удалении пользователя база автоматически удалит его сессии
     nullable: false, // Сессия не должна существовать без пользователя
   })
-  user: User;
+  user: Relation<User>;
 
   // создаём session
   static createUserSession({
