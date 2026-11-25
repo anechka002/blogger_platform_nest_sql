@@ -11,18 +11,18 @@ import {
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
-import { GetUsersQueryParams } from './input-dto/get-users-query-params.input-dto';
+import { GetUsersQueryParams } from '../api/input-dto/get-users-query-params.input-dto';
 import { PaginationViewDto } from '../../../../core/dto/base.paginated.view-dto';
-import { UserViewModel } from './view-dto/user.view-model';
-import { CreateUserInputDto } from './input-dto/users.input-dto';
+import { UserViewModel } from '../api/view-dto/user.view-model';
+import { CreateUserInputDto } from '../api/input-dto/users.input-dto';
 import { BasicAuthGuard } from '../../../../core/guards/basic/basic-auth.guard';
 import { CommandBus } from '@nestjs/cqrs';
 import { CreateUserCommand } from '../application/use-cases/admin/create-user.use-case';
 import { DeleteUserCommand } from '../application/use-cases/admin/delete-user.use-case';
-import { CreateUserSwagger } from './swagger/users/create-user.swagger.decorator';
-import { DeleteUserSwagger } from './swagger/users/delete-user.swagger.decorator';
-import { GetUserByIdSwagger } from './swagger/users/get-user-by-id.swagger.decorator';
-import { GetUsersSwagger } from './swagger/users/get-users.swagger.decorator';
+import { CreateUserSwagger } from '../api/swagger/users/create-user.swagger.decorator';
+import { DeleteUserSwagger } from '../api/swagger/users/delete-user.swagger.decorator';
+import { GetUserByIdSwagger } from '../api/swagger/users/get-user-by-id.swagger.decorator';
+import { GetUsersSwagger } from '../api/swagger/users/get-users.swagger.decorator';
 import { UsersQueryRepository } from '../infrastructure/query/users.query-repository';
 import { DomainException } from '../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';

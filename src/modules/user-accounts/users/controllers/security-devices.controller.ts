@@ -9,14 +9,14 @@ import {
 } from '@nestjs/common';
 import { CommandBus } from '@nestjs/cqrs';
 import { RefreshTokenAuthGuard } from '../../../../core/guards/bearer/refresh-token.auth.guard';
-import { DeviceSessionViewDto } from './view-dto/device-session.view-dto';
-import { RefreshTokenInfo } from './decorators/refresh-token-info.decorator';
+import { DeviceSessionViewDto } from '../api/view-dto/device-session.view-dto';
+import { RefreshTokenInfo } from '../api/decorators/refresh-token-info.decorator';
 import { RefreshTokenDto } from '../guards/dto/refresh-token.dto';
 import { DeleteDeviceSessionCommand } from '../application/use-cases/devices/delete-device-session.use-case';
 import { DeleteAllDevicesSessionsCommand } from '../application/use-cases/devices/delete-all-devices-sessions.use-case';
-import { GetDevicesWithActiveSessionsSwagger } from './swagger/devices/get-all-devices.swagger.decorator';
-import { DeleteAllDevicesSwagger } from './swagger/devices/delete-all-devices.swagger.decorator';
-import { DeleteDeviceSessionSwagger } from './swagger/devices/delete-device-session.swagger.decorator';
+import { GetDevicesWithActiveSessionsSwagger } from '../api/swagger/devices/get-all-devices.swagger.decorator';
+import { DeleteAllDevicesSwagger } from '../api/swagger/devices/delete-all-devices.swagger.decorator';
+import { DeleteDeviceSessionSwagger } from '../api/swagger/devices/delete-device-session.swagger.decorator';
 import { SessionsQueryRepository } from '../infrastructure/query/sessions.query-repository';
 
 @Controller('security/devices')

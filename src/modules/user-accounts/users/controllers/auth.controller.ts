@@ -10,19 +10,19 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { MeViewDto } from './view-dto/me.view.dto';
+import { MeViewDto } from '../api/view-dto/me.view.dto';
 import { ExtractUserFromRequest } from '../../../../core/decorators/user/param/extract-user-from-request.decorator';
 import { UserContextDto } from '../guards/dto/user-context.dto';
 import { JwtAuthGuard } from '../../../../core/guards/bearer/jwt-auth.guard';
-import { CreateUserInputDto } from './input-dto/users.input-dto';
+import { CreateUserInputDto } from '../api/input-dto/users.input-dto';
 import { ThrottlerGuard } from '@nestjs/throttler';
-import { RegistrationConfirmationCodeInputDto } from './input-dto/registration-confirmation-code.input-dto';
-import { RegistrationEmailResendingInputDto } from './input-dto/registration-email-resending.input-dto';
-import { NewPasswordRecoveryInputDto } from './input-dto/new-password-recovery.input-dto';
-import { PasswordRecoveryInputDto } from './input-dto/password-recovery.input-dto';
+import { RegistrationConfirmationCodeInputDto } from '../api/input-dto/registration-confirmation-code.input-dto';
+import { RegistrationEmailResendingInputDto } from '../api/input-dto/registration-email-resending.input-dto';
+import { NewPasswordRecoveryInputDto } from '../api/input-dto/new-password-recovery.input-dto';
+import { PasswordRecoveryInputDto } from '../api/input-dto/password-recovery.input-dto';
 import { LocalAuthGuard } from '../../../../core/guards/local/local-auth.guard';
-import { AccessTokenViewDto } from './view-dto/login.view-dto';
-import { LoginInputDto } from './input-dto/login.input-dto';
+import { AccessTokenViewDto } from '../api/view-dto/login.view-dto';
+import { LoginInputDto } from '../api/input-dto/login.input-dto';
 import { CommandBus } from '@nestjs/cqrs';
 import { RegisterUserCommand } from '../application/use-cases/public/register-user.use-case';
 import { ConfirmCodeCommand } from '../application/use-cases/public/confirm-code.use-case';
@@ -31,20 +31,20 @@ import { PasswordRecoveryCommand } from '../application/use-cases/public/passwor
 import { NewPasswordRecoveryCommand } from '../application/use-cases/public/new-password-recovery.use-case';
 import { LoginUserCommand } from '../application/use-cases/public/login-user.use-case';
 import { TokensPairType } from '../../../../core/types/tokens-pair.type';
-import { RegisterSwagger } from './swagger/auth/register.swagger.decorator';
-import { ConfirmSwagger } from './swagger/auth/confirm.swagger.decorator';
-import { RegistrationEmailResendingSwagger } from './swagger/auth/registration-email-resending.swagger.decorator';
-import { PasswordRecoverySwagger } from './swagger/auth/password-recovery.swagger.decorator';
-import { NewPasswordRecoverySwagger } from './swagger/auth/new-password-recovery.swagger.decorator';
-import { LoginSwagger } from './swagger/auth/login.swagger.decorator';
-import { MeSwagger } from './swagger/auth/me.swagger.decorator';
+import { RegisterSwagger } from '../api/swagger/auth/register.swagger.decorator';
+import { ConfirmSwagger } from '../api/swagger/auth/confirm.swagger.decorator';
+import { RegistrationEmailResendingSwagger } from '../api/swagger/auth/registration-email-resending.swagger.decorator';
+import { PasswordRecoverySwagger } from '../api/swagger/auth/password-recovery.swagger.decorator';
+import { NewPasswordRecoverySwagger } from '../api/swagger/auth/new-password-recovery.swagger.decorator';
+import { LoginSwagger } from '../api/swagger/auth/login.swagger.decorator';
+import { MeSwagger } from '../api/swagger/auth/me.swagger.decorator';
 import { RefreshTokenAuthGuard } from '../../../../core/guards/bearer/refresh-token.auth.guard';
 import { RefreshTokenCommand } from '../application/use-cases/public/refresh-token.use-case';
-import { RefreshTokenInfo } from './decorators/refresh-token-info.decorator';
+import { RefreshTokenInfo } from '../api/decorators/refresh-token-info.decorator';
 import { RefreshTokenDto } from '../guards/dto/refresh-token.dto';
 import { LogoutUserCommand } from '../application/use-cases/public/logout-user.use-case';
-import { RefreshTokenSwagger } from './swagger/auth/refresh-token.swagger.decorator';
-import { LogoutSwagger } from './swagger/auth/logout.swagger.decorator';
+import { RefreshTokenSwagger } from '../api/swagger/auth/refresh-token.swagger.decorator';
+import { LogoutSwagger } from '../api/swagger/auth/logout.swagger.decorator';
 import { AuthQueryRepository } from '../infrastructure/query/auth.query-repository';
 
 @Controller('auth')
