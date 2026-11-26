@@ -95,6 +95,33 @@ describe('BlogsController (e2e)', () => {
 
       expect(typeof blog.createdAt).toBe('string');
     });
+
+    it('should search blogs by name before applying pagination', async () => {
+      for (const name of ['Tech One', 'Tech Two', 'Cooking']) {
+        await request(app.getHttpServer())
+          .post('/app/sa/blogs')
+          .auth(basicAuth.username, basicAuth.password)
+          .send({ ...validBlogDto, name })
+          .expect(201);
+      }
+
+      const response = await request(app.getHttpServer())
+        .get('/app/blogs')
+        .query({
+          searchNameTerm: 'TECH',
+          pageNumber: 1,
+          pageSize: 1,
+          sortBy: 'name',
+          sortDirection: 'asc',
+        })
+        .expect(200);
+
+      const result = response.body as PaginationViewDto<BlogViewDto>;
+
+      expect(result.totalCount).toBe(2);
+      expect(result.pagesCount).toBe(2);
+      expect(result.items.map((blog) => blog.name)).toEqual(['Tech One']);
+    });
   });
 
   describe('GET /app/blogs/:id', () => {

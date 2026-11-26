@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import { Post } from '../../domain/entities/post.entity';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
+import { PostSortBy } from '../../api/input-dto/post-sort-by';
 
 @Injectable()
 export class PostsQueryRepository {
@@ -37,8 +38,14 @@ export class PostsQueryRepository {
     // HTTP принимает asc/desc, а TypeORM ожидает ASC/DESC.
     const sortDirection = filter.sortDirection.toUpperCase() as 'ASC' | 'DESC';
 
+    // Для blogName сортируем посты по имени связанного блога (blog.name).
+    const sortColumn =
+      filter.sortBy === PostSortBy.BlogName
+        ? 'blog.name'
+        : `p.${filter.sortBy}`;
+
     query
-      .orderBy(`p.${filter.sortBy}`, sortDirection)
+      .orderBy(sortColumn, sortDirection)
       .limit(filter.pageSize)
       .offset(filter.calculateSkip());
 

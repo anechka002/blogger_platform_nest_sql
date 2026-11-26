@@ -496,6 +496,43 @@ describe('PostsController (e2e)', () => {
       expect([post1.id, post2.id]).toContain(result.items[0].id);
     });
 
+    it('should sort posts by blog name in ascending order', async () => {
+      for (const { name, title } of [
+        { name: 'Zebra', title: 'A post' },
+        { name: 'Alpha', title: 'Z post' },
+      ]) {
+        const blogResponse = await request(app.getHttpServer())
+          .post('/app/sa/blogs')
+          .auth(basicAuth.username, basicAuth.password)
+          .send({ ...validBlogDto, name })
+          .expect(201);
+
+        const blog = blogResponse.body as BlogViewDto;
+
+        await request(app.getHttpServer())
+          .post(`/app/sa/blogs/${blog.id}/posts`)
+          .auth(basicAuth.username, basicAuth.password)
+          .send({ ...validPostDto, title })
+          .expect(201);
+      }
+
+      const response = await request(app.getHttpServer())
+        .get('/app/posts')
+        .query({
+          sortBy: 'blogName',
+          sortDirection: 'asc',
+        })
+        .expect(200);
+
+      const result = response.body as PaginationViewDto<ExtendedPostViewDto>;
+
+      expect(result.totalCount).toBe(2);
+      expect(result.items.map((post) => post.blogName)).toEqual([
+        'Alpha',
+        'Zebra',
+      ]);
+    });
+
     it('should return my like status for authorized user and None for anonymous user', async () => {
       const userDto = {
         login: 'LikeUser',

@@ -30,7 +30,7 @@ export class BlogsQueryRepository {
       ]);
 
     if (filter.searchNameTerm) {
-      query.andWhere('b.searchNameTerm ILIKE :searchNameTerm', {
+      query.andWhere('b.name ILIKE :searchNameTerm', {
         searchNameTerm: `%${filter.searchNameTerm}%`,
       });
     }
