@@ -9,29 +9,24 @@ import { GetBlogByIdSwagger } from '../api/swagger/public/get-blog-by-id.swagger
 import { GetPostsForBlogSwagger } from '../api/swagger/public/get-posts-for-blog.swagger.decorator';
 import { ExtractUserFromRequestOptional } from '../../../../core/decorators/user/param/extract-user-from-request-optional.decorator';
 import { UserContextDto } from '../../../user-accounts/users/guards/dto/user-context.dto';
-import { BlogsSqlQueryRepository } from '../infrastructure/query/blogs-sql.query-repository';
-import { BlogMapper } from '../api/mappers/blog.mapper';
-import { PostsSqlQueryRepository } from '../../posts/infrastructure/query/posts-sql.query-repository';
-import { PostMapper } from '../../posts/api/mappers/post.mapper';
 import { ApiTags } from '@nestjs/swagger';
 import { JwtOptionalAuthGuard } from '../../../../core/guards/bearer/jwt-optional-auth.guard';
+import { BlogsQueryRepository } from '../infrastructure/query/blogs.query-repository';
+import { PostsQueryRepository } from '../../posts/infrastructure/query/posts.query-repository';
 
 @ApiTags('Public / Blogs')
 @Controller('blogs')
 export class BlogsPublicController {
   constructor(
-    private blogsSqlQueryRepository: BlogsSqlQueryRepository,
-    private postsSqlQueryRepository: PostsSqlQueryRepository,
-    private readonly blogMapper: BlogMapper,
-    private readonly postMapper: PostMapper,
+    private blogsQueryRepository: BlogsQueryRepository,
+    private postsQueryRepository: PostsQueryRepository,
   ) {}
 
   @GetBlogByIdSwagger()
   @Get(':id')
   async getById(@Param('id') id: string): Promise<BlogViewDto> {
-    // NestJS будет дожидаться, когда промис зарезолвится и затем NestJS вернёт результат клиенту
-    const blog = await this.blogsSqlQueryRepository.getByIdOrNotFoundFail(id);
-    return this.blogMapper.toCurrentBlogsViewModel(blog);
+    const blog = await this.blogsQueryRepository.getByIdOrFail(id);
+    return BlogViewDto.mapToView(blog);
   }
 
   @GetBlogsSwagger()
@@ -39,9 +34,9 @@ export class BlogsPublicController {
   async getAll(
     @Query() query: GetBlogsQueryParams,
   ): Promise<PaginationViewDto<BlogViewDto>> {
-    const result = await this.blogsSqlQueryRepository.findAllBlogs(query);
+    const result = await this.blogsQueryRepository.findAllBlogs(query);
     const items = result.blogs.map((blog) => {
-      return this.blogMapper.toCurrentBlogsViewModel(blog);
+      return BlogViewDto.mapToView(blog);
     });
     return PaginationViewDto.mapToView({
       items,
@@ -59,16 +54,16 @@ export class BlogsPublicController {
     @Query() query: GetPostsQueryParams,
     @ExtractUserFromRequestOptional() user: UserContextDto | null,
   ): Promise<PaginationViewDto<ExtendedPostViewDto>> {
-    await this.blogsSqlQueryRepository.getByIdOrNotFoundFail(blogId);
+    const blog = await this.blogsQueryRepository.getByIdOrFail(blogId);
 
-    const result = await this.postsSqlQueryRepository.findPostsByBlogId(
-      blogId,
+    const result = await this.postsQueryRepository.findPostsByBlogId(
+      blog.id,
       query,
       user?.id,
     );
 
     const items: ExtendedPostViewDto[] = result.posts.map((post) =>
-      this.postMapper.toExtendedPostViewModel(post),
+      ExtendedPostViewDto.mapExtendedToView(post),
     );
 
     return PaginationViewDto.mapToView({

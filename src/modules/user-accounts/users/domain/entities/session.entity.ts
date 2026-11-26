@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
@@ -44,6 +45,7 @@ export class Session {
     onDelete: 'CASCADE', // при физическом удалении пользователя база автоматически удалит его сессии
     nullable: false, // Сессия не должна существовать без пользователя
   })
+  @JoinColumn({ name: 'userId' })
   user: Relation<User>;
 
   // создаём session

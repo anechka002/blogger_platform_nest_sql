@@ -1,7 +1,7 @@
 import { OneToMany } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { Column, Entity, OneToOne } from 'typeorm';
-import { BaseDBEntity } from './baseDBEntity';
+import { BaseDBEntity } from '../../../../../core/domain/entities/baseDBEntity';
 import { UserAccountState } from './user_account_state.entity';
 import { CreateUserDomainDto } from '../dto/create-user.domain.dto';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
