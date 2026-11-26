@@ -1,17 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import type { PostModelType } from '../domain/post.entity';
-import { Post, PostDocument } from '../domain/post.entity';
 import { DomainException } from '../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
+import { Repository } from 'typeorm';
+import { Post } from '../domain/entities/post.entity';
+import { InjectRepository } from '@nestjs/typeorm';
 
 @Injectable()
 export class PostsRepository {
   //инжектирование модели через DI
-  constructor(@InjectModel(Post.name) private PostModel: PostModelType) {}
+  constructor(
+    @InjectRepository(Post)
+    private readonly postRepository: Repository<Post>,
+  ) {}
 
-  async findOrNotFoundFail(id: string): Promise<PostDocument> {
-    const post = await this.PostModel.findById(id);
+  public async findOrFail(id: string): Promise<Post> {
+    const post = await this.postRepository.findOne({
+      where: { id },
+    });
     if (!post) {
       throw new DomainException({
         code: DomainExceptionCode.NotFound,
@@ -21,14 +26,12 @@ export class PostsRepository {
     return post;
   }
 
-  async create(post: Post): Promise<PostDocument> {
-    const postDocument = new this.PostModel(post);
-
-    await postDocument.save();
-    return postDocument;
+  public async createPost(post: Post): Promise<string> {
+    const savedPost = await this.postRepository.save(post);
+    return savedPost.id;
   }
 
-  async save(post: PostDocument) {
-    await post.save();
+  public async save(post: Post): Promise<void> {
+    await this.postRepository.save(post);
   }
 }

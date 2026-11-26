@@ -1,5 +1,5 @@
-import { BlogDocument } from '../../domain/blog.entity';
 import { ApiProperty } from '@nestjs/swagger';
+import { Blog } from '../../domain/entities/blog.entity';
 
 export class BlogViewDto {
   @ApiProperty()
@@ -20,7 +20,7 @@ export class BlogViewDto {
   @ApiProperty()
   isMembership: boolean;
 
-  static mapToView(blog: BlogDocument): BlogViewDto {
+  static mapToView(blog: Blog): BlogViewDto {
     const dto = new this();
 
     dto.id = blog.id;

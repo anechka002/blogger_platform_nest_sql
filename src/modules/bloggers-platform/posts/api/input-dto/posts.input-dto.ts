@@ -1,8 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, Length } from 'class-validator';
 import { Trim } from '../../../../../core/decorators/transform/trim';
+import { CreatePostDto } from '../../dto/create-post.dto';
 
-export class CreatePostInputDto {
+export class CreatePostInputDto implements CreatePostDto {
   @ApiProperty()
   @IsString()
   @Length(1, 30)
@@ -20,8 +21,4 @@ export class CreatePostInputDto {
   @Length(1, 100)
   @Trim()
   shortDescription: string;
-
-  @ApiProperty()
-  @IsString()
-  blogId: string;
 }

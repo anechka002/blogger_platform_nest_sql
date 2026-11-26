@@ -1,8 +1,8 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { BlogsSqlRepository } from '../../infrastructure/blogs-sql.repository';
-import { PostsSqlRepository } from '../../../posts/infrastructure/posts-sql.repository';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
+import { BlogsRepository } from '../../infrastructure/blogs.repository';
+import { PostsRepository } from '../../../posts/infrastructure/posts.repository';
 
 export class DeletePostForBlogCommand {
   constructor(
@@ -14,15 +14,15 @@ export class DeletePostForBlogCommand {
 @CommandHandler(DeletePostForBlogCommand)
 export class DeletePostForBlogUseCase implements ICommandHandler<DeletePostForBlogCommand> {
   constructor(
-    private readonly blogsSqlRepository: BlogsSqlRepository,
-    private readonly postsSqlRepository: PostsSqlRepository,
+    private readonly blogsRepository: BlogsRepository,
+    private readonly postsRepository: PostsRepository,
   ) {}
   async execute({ blogId, postId }: DeletePostForBlogCommand): Promise<void> {
-    // Проверяем, что блог существует и не удалён.
-    await this.blogsSqlRepository.findOrNotFoundFail(blogId);
+    // Проверяем, что блог существует.
+    await this.blogsRepository.findOrFail(blogId);
 
-    // Проверяем, что post существует и не удалён.
-    const post = await this.postsSqlRepository.findOrNotFoundFail(postId);
+    // Проверяем, что post существует.
+    const post = await this.postsRepository.findOrFail(postId);
 
     // Пост должен принадлежать блогу из URL.
     if (post.blogId !== blogId) {
@@ -32,6 +32,8 @@ export class DeletePostForBlogUseCase implements ICommandHandler<DeletePostForBl
       });
     }
 
-    await this.postsSqlRepository.deletePostForBlog(blogId, postId);
+    post.makeDeleted();
+
+    await this.postsRepository.save(post);
   }
 }

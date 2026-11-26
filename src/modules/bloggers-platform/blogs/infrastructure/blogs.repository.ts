@@ -1,19 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import type { BlogModelType } from '../domain/blog.entity';
-import { Blog, BlogDocument } from '../domain/blog.entity';
 import { DomainException } from '../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Blog } from '../domain/entities/blog.entity';
 
 @Injectable()
 export class BlogsRepository {
-  //инжектирование модели через DI
   constructor(
-    @InjectModel(Blog.name) private readonly BlogModel: BlogModelType,
+    @InjectRepository(Blog)
+    private readonly blogRepository: Repository<Blog>,
   ) {}
 
-  async findOrNotFoundFail(id: string): Promise<BlogDocument> {
-    const blog = await this.BlogModel.findById(id);
+  public async findOrFail(id: string): Promise<Blog> {
+    const blog = await this.blogRepository.findOne({
+      where: { id },
+    });
+
     if (!blog) {
       throw new DomainException({
         code: DomainExceptionCode.NotFound,
@@ -23,12 +26,12 @@ export class BlogsRepository {
     return blog;
   }
 
-  async create(blog: Blog): Promise<BlogDocument> {
-    const blogDocument = new this.BlogModel(blog);
-    return await blogDocument.save();
+  public async createBlog(blog: Blog): Promise<string> {
+    const savedBlog = await this.blogRepository.save(blog);
+    return savedBlog.id;
   }
 
-  async save(blog: BlogDocument) {
-    await blog.save();
+  public async save(blog: Blog): Promise<void> {
+    await this.blogRepository.save(blog);
   }
 }

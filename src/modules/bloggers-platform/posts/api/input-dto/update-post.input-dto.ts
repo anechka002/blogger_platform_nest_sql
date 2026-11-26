@@ -21,8 +21,4 @@ export class UpdatePostInputDto implements UpdatePostDto {
   @Length(1, 100)
   @Trim()
   shortDescription: string;
-
-  @ApiProperty()
-  @IsString()
-  blogId: string;
 }

@@ -1,6 +1,6 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { UpdateBlogDto } from '../../dto/create-blog.dto';
-import { BlogsSqlRepository } from '../../infrastructure/blogs-sql.repository';
+import { BlogsRepository } from '../../infrastructure/blogs.repository';
 
 export class UpdateBlogCommand {
   constructor(
@@ -11,9 +11,12 @@ export class UpdateBlogCommand {
 
 @CommandHandler(UpdateBlogCommand)
 export class UpdateBlogUseCase implements ICommandHandler<UpdateBlogCommand> {
-  constructor(private readonly blogsSqlRepository: BlogsSqlRepository) {}
+  constructor(private readonly blogsRepository: BlogsRepository) {}
   async execute({ id, dto }: UpdateBlogCommand): Promise<void> {
-    await this.blogsSqlRepository.findOrNotFoundFail(id);
-    await this.blogsSqlRepository.update(id, dto);
+    const blog = await this.blogsRepository.findOrFail(id);
+
+    blog.updateDetails(dto);
+
+    await this.blogsRepository.save(blog);
   }
 }

@@ -1,55 +1,72 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Blog, type BlogModelType } from '../../domain/blog.entity';
-import { BlogViewDto } from '../../api/view-dto/blog.view-dto';
-import { PaginationViewDto } from '../../../../../core/dto/base.paginated.view-dto';
-import { QueryFilter } from 'mongoose';
+import { Injectable } from '@nestjs/common';
+import { Blog } from '../../domain/entities/blog.entity';
 import { GetBlogsQueryParams } from '../../api/input-dto/get-blogs-query-params.input-dto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
+import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
+import { BlogSortBy } from '../../api/input-dto/blog-sort-by';
 
 @Injectable()
 export class BlogsQueryRepository {
-  constructor(@InjectModel(Blog.name) private BlogModel: BlogModelType) {}
-  async findAllBlogs(
-    query: GetBlogsQueryParams,
-  ): Promise<PaginationViewDto<BlogViewDto>> {
-    const filter: QueryFilter<Blog> = { deletedAt: null };
+  constructor(
+    @InjectRepository(Blog)
+    private readonly blogRepository: Repository<Blog>,
+  ) {}
 
-    if (query.searchNameTerm) {
-      filter.name = {
-        $regex: query.searchNameTerm,
-        $options: 'i',
-      };
+  // Найти список blogs согласно переданным параметрам.
+  public async findAllBlogs(
+    filter: GetBlogsQueryParams,
+  ): Promise<{ blogs: Blog[]; totalCount: number }> {
+    const query = this.blogRepository
+      .createQueryBuilder('b')
+      .select([
+        'b.id as id',
+        'b.name as name',
+        'b.description as description',
+        'b.websiteUrl as "websiteUrl"',
+        'b.createdAt as "createdAt"',
+        'b.isMembership as "isMembership"',
+      ]);
+
+    if (filter.searchNameTerm) {
+      query.andWhere('b.searchNameTerm ILIKE :searchNameTerm', {
+        searchNameTerm: `%${filter.searchNameTerm}%`,
+      });
     }
 
-    const blogs = await this.BlogModel.find(filter)
-      .skip(query.calculateSkip())
-      .sort({ [query.sortBy]: query.sortDirection })
-      .limit(query.pageSize);
+    // Считаем количество blogs до применения пагинации.
+    const totalCount = await query.getCount();
 
-    const totalCount = await this.BlogModel.countDocuments(filter);
+    // HTTP принимает asc/desc, а TypeORM ожидает ASC/DESC.
+    const sortDirection = filter.sortDirection.toUpperCase() as 'ASC' | 'DESC';
 
-    const items = blogs.map((blog) => {
-      return BlogViewDto.mapToView(blog);
-    });
+    // Правило сортировки для текстовых полей.
+    const collation = filter.sortBy === BlogSortBy.Name ? ' COLLATE "C"' : '';
 
-    return PaginationViewDto.mapToView({
-      items,
-      totalCount,
-      page: query.pageNumber,
-      pageSize: query.pageSize,
-    });
+    query
+      .orderBy(`b.${filter.sortBy}${collation}`, sortDirection)
+      .limit(filter.pageSize)
+      .offset(filter.calculateSkip());
+
+    const blogs = await query.getRawMany<Blog>();
+
+    return { blogs, totalCount };
   }
 
-  async getByIdOrNotFoundFail(id: string): Promise<BlogViewDto> {
-    const blog = await this.BlogModel.findOne({
-      _id: id,
-      deletedAt: null,
+  // Найти blog по id или либо брось исключение
+  public async getByIdOrFail(id: string): Promise<Blog> {
+    const blog = await this.blogRepository.findOne({
+      where: { id },
     });
 
     if (!blog) {
-      throw new NotFoundException('Blog not found');
+      throw new DomainException({
+        code: DomainExceptionCode.NotFound,
+        message: 'Blog not found',
+      });
     }
 
-    return BlogViewDto.mapToView(blog);
+    return blog;
   }
 }

@@ -20,28 +20,26 @@ import { UpdateBlogCommand } from '../application/use-cases/update-blog.use-case
 import { DeleteBlogCommand } from '../application/use-cases/delete-blog.use-case';
 import { CreatePostForBlogCommand } from '../application/use-cases/create-post-for-blog.use-case';
 import { BasicAuthGuard } from '../../../../core/guards/basic/basic-auth.guard';
-import { BlogsSqlQueryRepository } from '../infrastructure/query/blogs-sql.query-repository';
-import { PostsSqlQueryRepository } from '../../posts/infrastructure/query/posts-sql.query-repository';
-import { PostMapper } from '../../posts/api/mappers/post.mapper';
-import { BlogMapper } from '../api/mappers/blog.mapper';
 import { GetBlogsQueryParams } from '../api/input-dto/get-blogs-query-params.input-dto';
 import { BlogViewDto } from '../api/view-dto/blog.view-dto';
 import { CreateBlogInputDto } from '../api/input-dto/blogs.input-dto';
 import { UpdateBlogInputDto } from '../api/input-dto/update-blog.input-dto';
-import { CreatePostForBlogInputDto } from '../api/input-dto/create-post-for-blog.input-dto';
 import { CreateBlogSwagger } from '../api/swagger/admin/create-blog.swagger.decorator';
 import { UpdateBlogSwagger } from '../api/swagger/admin/update-blog.swagger.decorator';
 import { DeleteBlogSwagger } from '../api/swagger/admin/delete-blog.swagger.decorator';
 import { CreatePostForBlogSwagger } from '../api/swagger/admin/create-post-for-blog.swagger.decorator';
 import { BlogPostParamsDto } from '../api/input-dto/blog-post-params.input-dto';
 import { UpdatePostForBlogCommand } from '../application/use-cases/update-post-for-blog.use-case';
-import { UpdatePostForBlogInputDto } from '../api/input-dto/update-post-for-blog.input-dto';
 import { UpdatePostForBlogSwagger } from '../api/swagger/admin/update-post-for-blog.swagger.decorator';
 import { DeletePostForBlogCommand } from '../application/use-cases/delete-post-for-blog.use-case';
 import { DeletePostForBlogSwagger } from '../api/swagger/admin/delete-post-for-blog.swagger.decorator';
 import { ApiBasicAuth, ApiTags } from '@nestjs/swagger';
 import { GetAdminBlogsSwagger } from '../api/swagger/admin/get-admin-blogs.swagger.decorator';
 import { GetAdminPostsForBlogSwagger } from '../api/swagger/admin/get-admin-posts-for-blog.swagger.decorator';
+import { BlogsQueryRepository } from '../infrastructure/query/blogs.query-repository';
+import { PostsQueryRepository } from '../../posts/infrastructure/query/posts.query-repository';
+import { CreatePostInputDto } from '../../posts/api/input-dto/posts.input-dto';
+import { UpdatePostInputDto } from '../../posts/api/input-dto/update-post.input-dto';
 
 @ApiTags('Admin / Blogs')
 @ApiBasicAuth('basicAuth')
@@ -49,11 +47,9 @@ import { GetAdminPostsForBlogSwagger } from '../api/swagger/admin/get-admin-post
 @Controller('sa/blogs')
 export class AdminBlogsController {
   constructor(
-    private blogsSqlQueryRepository: BlogsSqlQueryRepository,
-    private postsSqlQueryRepository: PostsSqlQueryRepository,
+    private blogsQueryRepository: BlogsQueryRepository,
+    private postsQueryRepository: PostsQueryRepository,
     private readonly commandBus: CommandBus,
-    private readonly blogMapper: BlogMapper,
-    private readonly postMapper: PostMapper,
   ) {}
 
   @GetAdminBlogsSwagger()
@@ -61,9 +57,9 @@ export class AdminBlogsController {
   async getAll(
     @Query() query: GetBlogsQueryParams,
   ): Promise<PaginationViewDto<BlogViewDto>> {
-    const result = await this.blogsSqlQueryRepository.findAllBlogs(query);
+    const result = await this.blogsQueryRepository.findAllBlogs(query);
     const items = result.blogs.map((blog) => {
-      return this.blogMapper.toCurrentBlogsViewModel(blog);
+      return BlogViewDto.mapToView(blog);
     });
     return PaginationViewDto.mapToView({
       items,
@@ -79,15 +75,15 @@ export class AdminBlogsController {
     @Param('blogId') blogId: string,
     @Query() query: GetPostsQueryParams,
   ): Promise<PaginationViewDto<ExtendedPostViewDto>> {
-    await this.blogsSqlQueryRepository.getByIdOrNotFoundFail(blogId);
+    const blog = await this.blogsQueryRepository.getByIdOrFail(blogId);
 
-    const result = await this.postsSqlQueryRepository.findPostsByBlogId(
-      blogId,
+    const result = await this.postsQueryRepository.findPostsByBlogId(
+      blog.id,
       query,
     );
 
     const items: ExtendedPostViewDto[] = result.posts.map((post) =>
-      this.postMapper.toExtendedPostViewModel(post),
+      ExtendedPostViewDto.mapExtendedToView(post),
     );
 
     return PaginationViewDto.mapToView({
@@ -104,10 +100,10 @@ export class AdminBlogsController {
     const blogId = await this.commandBus.execute<CreateBlogCommand, string>(
       new CreateBlogCommand(body),
     );
-    const blog =
-      await this.blogsSqlQueryRepository.getByIdOrNotFoundFail(blogId);
 
-    return this.blogMapper.toCurrentBlogsViewModel(blog);
+    const blog = await this.blogsQueryRepository.getByIdOrFail(blogId);
+
+    return BlogViewDto.mapToView(blog);
   }
 
   @UpdateBlogSwagger()
@@ -135,17 +131,16 @@ export class AdminBlogsController {
   @Post(':blogId/posts')
   async createPostForBlog(
     @Param('blogId') blogId: string,
-    @Body() body: CreatePostForBlogInputDto,
+    @Body() body: CreatePostInputDto,
   ): Promise<ExtendedPostViewDto> {
     const postId = await this.commandBus.execute<
       CreatePostForBlogCommand,
       string
     >(new CreatePostForBlogCommand(blogId, body));
 
-    const post =
-      await this.postsSqlQueryRepository.getByIdOrNotFoundFail(postId);
+    const post = await this.postsQueryRepository.getByIdOrFail(postId);
 
-    return this.postMapper.toExtendedPostViewModel(post);
+    return ExtendedPostViewDto.mapExtendedToView(post);
   }
 
   @UpdatePostForBlogSwagger()
@@ -153,7 +148,7 @@ export class AdminBlogsController {
   @Put(':blogId/posts/:postId')
   async updatePostForBlog(
     @Param() params: BlogPostParamsDto,
-    @Body() body: UpdatePostForBlogInputDto,
+    @Body() body: UpdatePostInputDto,
   ): Promise<void> {
     const { blogId, postId } = params;
     return this.commandBus.execute<UpdatePostForBlogCommand, void>(

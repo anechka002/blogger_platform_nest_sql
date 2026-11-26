@@ -1,5 +1,5 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { BlogsSqlRepository } from '../../infrastructure/blogs-sql.repository';
+import { BlogsRepository } from '../../infrastructure/blogs.repository';
 
 export class DeleteBlogCommand {
   constructor(public id: string) {}
@@ -7,12 +7,12 @@ export class DeleteBlogCommand {
 
 @CommandHandler(DeleteBlogCommand)
 export class DeleteBlogUseCase implements ICommandHandler<DeleteBlogCommand> {
-  constructor(private readonly blogsSqlRepository: BlogsSqlRepository) {}
+  constructor(private readonly blogsRepository: BlogsRepository) {}
   async execute({ id }: DeleteBlogCommand): Promise<void> {
-    await this.blogsSqlRepository.findOrNotFoundFail(id);
-    await this.blogsSqlRepository.delete(id);
+    const blog = await this.blogsRepository.findOrFail(id);
 
-    // blog.makeDeleted();
-    // await this.blogsRepository.save(blog);
+    blog.makeDeleted();
+
+    await this.blogsRepository.save(blog);
   }
 }

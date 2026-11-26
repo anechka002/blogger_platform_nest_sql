@@ -2,8 +2,8 @@ import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { LikeStatusDto } from '../../../../../core/dto/like-status.dto';
 import { LikeStatus } from '../../../../../core/enum/like-status';
 import { UsersExternalQueryRepository } from '../../../../user-accounts/users/infrastructure/external-query/users.external-query-repository';
-import { PostsSqlRepository } from '../../infrastructure/posts-sql.repository';
 import { PostLikesSqlRepository } from '../../infrastructure/post-like-sql.repository';
+import { PostsRepository } from '../../infrastructure/posts.repository';
 
 export class UpdatePostLikeStatusCommand {
   constructor(
@@ -19,7 +19,7 @@ export class UpdatePostLikeStatusUseCase implements ICommandHandler<
   void
 > {
   constructor(
-    private readonly postsSqlRepository: PostsSqlRepository,
+    private readonly postsRepository: PostsRepository,
     private readonly postLikesSqlRepository: PostLikesSqlRepository,
     private readonly usersExternalQueryRepository: UsersExternalQueryRepository,
   ) {}
@@ -28,7 +28,7 @@ export class UpdatePostLikeStatusUseCase implements ICommandHandler<
     postId,
     dto,
   }: UpdatePostLikeStatusCommand): Promise<void> {
-    await this.postsSqlRepository.findOrNotFoundFail(postId);
+    await this.postsRepository.findOrFail(postId);
 
     await this.usersExternalQueryRepository.getByIdOrNotFoundFail(userId);
 

@@ -1,31 +1,31 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { CreatePostForBlogDto } from '../../dto/create-post-for-blog.dto';
-import { BlogsSqlRepository } from '../../infrastructure/blogs-sql.repository';
-import { PostsSqlRepository } from '../../../posts/infrastructure/posts-sql.repository';
+import { BlogsRepository } from '../../infrastructure/blogs.repository';
+import { Post } from '../../../posts/domain/entities/post.entity';
+import { PostsRepository } from '../../../posts/infrastructure/posts.repository';
+import { CreatePostDto } from '../../../posts/dto/create-post.dto';
 
 export class CreatePostForBlogCommand {
   constructor(
     public blogId: string,
-    public body: CreatePostForBlogDto,
+    public body: CreatePostDto,
   ) {}
 }
 
 @CommandHandler(CreatePostForBlogCommand)
 export class CreatePostForBlogUseCase implements ICommandHandler<CreatePostForBlogCommand> {
   constructor(
-    private readonly blogsSqlRepository: BlogsSqlRepository,
-    private readonly postsSqlRepository: PostsSqlRepository,
+    private readonly blogsRepository: BlogsRepository,
+    private readonly postsRepository: PostsRepository,
   ) {}
   async execute({ blogId, body }: CreatePostForBlogCommand): Promise<string> {
     // Проверяем, что блог существует и не удалён.
-    await this.blogsSqlRepository.findOrNotFoundFail(blogId);
+    const blog = await this.blogsRepository.findOrFail(blogId);
 
-    // Создаём пост в PostgreSQL.
-    const postId = await this.postsSqlRepository.createPostForBlog(
-      blogId,
-      body,
-    );
+    const post: Post = Post.createInstancePost({
+      ...body,
+      blogId: blog.id,
+    });
 
-    return postId;
+    return await this.postsRepository.createPost(post);
   }
 }
