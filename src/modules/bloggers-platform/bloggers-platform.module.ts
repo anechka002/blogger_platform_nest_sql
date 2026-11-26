@@ -1,11 +1,10 @@
 import { Module } from '@nestjs/common';
+// import { CqrsModule } from '@nestjs/cqrs';
 import { BlogsPublicController } from './blogs/controllers/blogs.public.controller';
 import { BlogsRepository } from './blogs/infrastructure/blogs.repository';
 import { BlogsQueryRepository } from './blogs/infrastructure/query/blogs.query-repository';
 import { MongooseModule } from '@nestjs/mongoose';
-import { Blog, BlogSchema } from './blogs/domain/blog.entity';
-import { Post, PostSchema } from './posts/domain/post.entity';
-import { PostsController } from './posts/api/controllers/posts.controller';
+import { PostsController } from './posts/controllers/posts.controller';
 import { PostsRepository } from './posts/infrastructure/posts.repository';
 import { PostsQueryRepository } from './posts/infrastructure/query/posts.query-repository';
 import { CommentsController } from './comments/api/comments.controller';
@@ -16,10 +15,6 @@ import { CreateBlogUseCase } from './blogs/application/use-cases/create-blog.use
 import { UpdateBlogUseCase } from './blogs/application/use-cases/update-blog.use-case';
 import { DeleteBlogUseCase } from './blogs/application/use-cases/delete-blog.use-case';
 import { CreatePostForBlogUseCase } from './blogs/application/use-cases/create-post-for-blog.use-case';
-// import { CqrsModule } from '@nestjs/cqrs';
-import { CreatePostUseCase } from './posts/application/use-cases/create-post.use-case';
-import { UpdatePostUseCase } from './posts/application/use-cases/update-post.use-case';
-import { DeletePostUseCase } from './posts/application/use-cases/delete-post.use-case';
 import { CreateCommentForPostUseCase } from './posts/application/use-cases/create-comment-for-post.use-case';
 import { UserAccountsModule } from '../user-accounts/user-accounts.module';
 import { CommentsRepository } from './comments/infrastructure/comments.repository';
@@ -33,13 +28,7 @@ import {
 import { CommentLikesRepository } from './comments/infrastructure/comment-like.repository';
 import { UpdatePostLikeStatusUseCase } from './posts/application/use-cases/update-post-like-status.use-case';
 import { PostLikesRepository } from './posts/infrastructure/post-like.repository';
-import { BlogsSqlQueryRepository } from './blogs/infrastructure/query/blogs-sql.query-repository';
-import { BlogsSqlRepository } from './blogs/infrastructure/blogs-sql.repository';
-import { BlogMapper } from './blogs/api/mappers/blog.mapper';
-import { PostsSqlQueryRepository } from './posts/infrastructure/query/posts-sql.query-repository';
-import { PostMapper } from './posts/api/mappers/post.mapper';
 import { AdminBlogsController } from './blogs/controllers/blogs.admin.controller';
-import { PostsSqlRepository } from './posts/infrastructure/posts-sql.repository';
 import { UpdatePostForBlogUseCase } from './blogs/application/use-cases/update-post-for-blog.use-case';
 import { DeletePostForBlogUseCase } from './blogs/application/use-cases/delete-post-for-blog.use-case';
 import { CommentsSqlRepository } from './comments/infrastructure/comments-sql.repository';
@@ -47,13 +36,15 @@ import { CommentsSqlQueryRepository } from './comments/infrastructure/query/comm
 import { CommentMapper } from './comments/api/mappers/comment.mapper';
 import { PostLikesSqlRepository } from './posts/infrastructure/post-like-sql.repository';
 import { CommentLikesSqlRepository } from './comments/infrastructure/comment-like-sql.repository';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Blog } from './blogs/domain/entities/blog.entity';
+import { Post } from './posts/domain/entities/post.entity';
 
 @Module({
   imports: [
     // CqrsModule,
     UserAccountsModule,
-    MongooseModule.forFeature([{ name: Blog.name, schema: BlogSchema }]),
-    MongooseModule.forFeature([{ name: Post.name, schema: PostSchema }]),
+    TypeOrmModule.forFeature([Blog, Post]),
     MongooseModule.forFeature([{ name: Comment.name, schema: CommentSchema }]),
     MongooseModule.forFeature([
       { name: PostLike.name, schema: PostLikeSchema },
@@ -72,19 +63,12 @@ import { CommentLikesSqlRepository } from './comments/infrastructure/comment-lik
     BlogsRepository,
     BlogsQueryRepository,
 
-    BlogsSqlRepository,
-    BlogsSqlQueryRepository,
-
-    BlogMapper,
-    PostMapper,
     CommentMapper,
 
     PostsRepository,
     PostsQueryRepository,
     PostLikesRepository,
 
-    PostsSqlQueryRepository,
-    PostsSqlRepository,
     PostLikesSqlRepository,
 
     CommentsQueryRepository,
@@ -101,10 +85,6 @@ import { CommentLikesSqlRepository } from './comments/infrastructure/comment-lik
     CreatePostForBlogUseCase,
     UpdatePostForBlogUseCase,
     DeletePostForBlogUseCase,
-
-    CreatePostUseCase,
-    UpdatePostUseCase,
-    DeletePostUseCase,
 
     CreateCommentForPostUseCase,
     UpdateCommentUseCase,
