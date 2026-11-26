@@ -132,44 +132,59 @@ describe('BlogsController (e2e)', () => {
   });
 
   describe('GET /app/blogs/:blogId/posts', () => {
-    it('should return posts by blogId', async () => {
-      const createResponse = await request(app.getHttpServer())
+    it('should return only posts from the requested blog', async () => {
+      const createBlogResponse = await request(app.getHttpServer())
         .post('/app/sa/blogs')
         .auth(basicAuth.username, basicAuth.password)
         .send(validBlogDto)
         .expect(201);
 
-      const createdBlog = createResponse.body as BlogViewDto;
+      const blog = createBlogResponse.body as BlogViewDto;
 
-      const createdPost1 = await request(app.getHttpServer())
-        .post(`/app/sa/blogs/${createdBlog.id}/posts`)
+      const createFirstPostResponse = await request(app.getHttpServer())
+        .post(`/app/sa/blogs/${blog.id}/posts`)
         .auth(basicAuth.username, basicAuth.password)
-        .send(validPostDto)
+        .send({ ...validPostDto, title: 'First post' })
         .expect(201);
 
-      const createdPost2 = await request(app.getHttpServer())
-        .post(`/app/sa/blogs/${createdBlog.id}/posts`)
+      const createSecondPostResponse = await request(app.getHttpServer())
+        .post(`/app/sa/blogs/${blog.id}/posts`)
         .auth(basicAuth.username, basicAuth.password)
-        .send(validPostDto)
+        .send({ ...validPostDto, title: 'Second post' })
+        .expect(201);
+
+      const firstPost = createFirstPostResponse.body as ExtendedPostViewDto;
+      const secondPost = createSecondPostResponse.body as ExtendedPostViewDto;
+
+      // Создаём другой блог и пост, который не должен попасть в выборку.
+      const createOtherBlogResponse = await request(app.getHttpServer())
+        .post('/app/sa/blogs')
+        .auth(basicAuth.username, basicAuth.password)
+        .send({ ...validBlogDto, name: 'Other blog' })
+        .expect(201);
+
+      const otherBlog = createOtherBlogResponse.body as BlogViewDto;
+
+      await request(app.getHttpServer())
+        .post(`/app/sa/blogs/${otherBlog.id}/posts`)
+        .auth(basicAuth.username, basicAuth.password)
+        .send({ ...validPostDto, title: 'Other blog post' })
         .expect(201);
 
       const response = await request(app.getHttpServer())
-        .get(`/app/blogs/${createdBlog.id}/posts`)
+        .get(`/app/blogs/${blog.id}/posts`)
         .expect(200);
 
       const result = response.body as PaginationViewDto<ExtendedPostViewDto>;
-      const post1 = createdPost1.body as ExtendedPostViewDto;
-      const post2 = createdPost2.body as ExtendedPostViewDto;
 
       expect(result.totalCount).toBe(2);
-      expect(result.items).toHaveLength(2);
-
-      expect(result.items.map((post) => post.id)).toEqual(
-        expect.arrayContaining([post1.id, post2.id]),
+      expect(result.items.map((post) => post.id).sort()).toEqual(
+        [firstPost.id, secondPost.id].sort(),
       );
 
       for (const post of result.items) {
-        expect(post.blogId).toBe(createdBlog.id);
+        expect(post.blogId).toBe(blog.id);
+        expect(post.blogName).toBe(blog.name);
       }
     });
 
@@ -335,7 +350,7 @@ describe('BlogsController (e2e)', () => {
     });
 
     it('should return 401 without authorization', async () => {
-      const nonExistingId = '507f1f77bcf86cd799439011';
+      const nonExistingId = randomUUID();
 
       await request(app.getHttpServer())
         .put(`/app/sa/blogs/${nonExistingId}`)
@@ -374,7 +389,7 @@ describe('BlogsController (e2e)', () => {
     });
   });
 
-  describe('DELETE /app/blogs/:id', () => {
+  describe('DELETE /app/sa/blogs/:id', () => {
     it('should delete blog', async () => {
       const createResponse = await request(app.getHttpServer())
         .post('/app/sa/blogs')

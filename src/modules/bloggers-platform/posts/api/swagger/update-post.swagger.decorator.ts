@@ -3,7 +3,6 @@ import {
   ApiBadRequestResponse,
   ApiBasicAuth,
   ApiBody,
-  ApiCreatedResponse,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOperation,
@@ -12,8 +11,6 @@ import {
 } from '@nestjs/swagger';
 
 import { APIErrorResult } from '../../../../../core/exceptions/filters/api-error-result';
-import { CreatePostInputDto } from '../input-dto/posts.input-dto';
-import { ExtendedPostViewDto } from '../view-dto/extended-post.view-dto';
 import { UpdatePostInputDto } from '../input-dto/update-post.input-dto';
 
 export function UpdatePostSwagger() {

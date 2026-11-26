@@ -9,8 +9,8 @@ import {
 } from '@nestjs/swagger';
 
 import { APIErrorResult } from '../../../../../../core/exceptions/filters/api-error-result';
-import { CreatePostForBlogInputDto } from '../../input-dto/create-post-for-blog.input-dto';
 import { ExtendedPostViewDto } from '../../../../posts/api/view-dto/extended-post.view-dto';
+import { CreatePostInputDto } from '../../../../posts/api/input-dto/posts.input-dto';
 
 export function CreatePostForBlogSwagger() {
   return applyDecorators(
@@ -20,7 +20,7 @@ export function CreatePostForBlogSwagger() {
 
     ApiBody({
       description: 'Data for constructing new Post entity',
-      type: CreatePostForBlogInputDto,
+      type: CreatePostInputDto,
     }),
 
     ApiCreatedResponse({

@@ -1,91 +1,82 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { BlogsSqlRepository } from '../infrastructure/blogs-sql.repository';
 import { expect, jest } from '@jest/globals';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { DomainException } from '../../../../core/exceptions/domain-exceptions';
+import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
 import {
   DeleteBlogCommand,
   DeleteBlogUseCase,
 } from '../application/use-cases/delete-blog.use-case';
-import { DomainException } from '../../../../core/exceptions/domain-exceptions';
-import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
+import { Blog } from '../domain/entities/blog.entity';
+import { BlogsRepository } from '../infrastructure/blogs.repository';
 
 describe('DeleteBlogUseCase', () => {
   let deleteBlogUseCase: DeleteBlogUseCase;
-  let blogsSqlRepository: BlogsSqlRepository;
+  let blogsRepository: BlogsRepository;
+
+  const blogId = 'blog-1';
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        // Nest создаст экземпляр use case.
         DeleteBlogUseCase,
-
-        // Вместо настоящего репозитория передаст эту заглушку.
         {
-          provide: BlogsSqlRepository,
+          provide: BlogsRepository,
           useValue: {
-            findOrNotFoundFail: jest.fn(),
-            delete: jest.fn(), // создание заглушки
+            findOrFail: jest.fn(),
+            save: jest.fn(),
           },
         },
       ],
-    }).compile(); // собирает описанный тестовый модуль
+    }).compile();
 
-    // Получаем use case и ту же заглушку, которая передана ему.
-    deleteBlogUseCase = module.get<DeleteBlogUseCase>(DeleteBlogUseCase);
-    blogsSqlRepository = module.get<BlogsSqlRepository>(BlogsSqlRepository);
+    deleteBlogUseCase = module.get(DeleteBlogUseCase);
+    blogsRepository = module.get(BlogsRepository);
   });
 
-  it('should delete a blog', async () => {
-    const id = '1';
-    const name = 'Test blog';
-    const description = 'Test description';
-    const websiteUrl = 'https://test.blog';
-    const isMembership = false;
-    const createdAt = new Date();
+  it('should mark an existing blog as deleted and save it', async () => {
+    const blog = Blog.createInstanceBlog({
+      name: 'Test blog',
+      description: 'Test description',
+      websiteUrl: 'https://test.blog',
+    });
+    blog.id = blogId;
+    blog.deletedAt = null;
 
-    const command = new DeleteBlogCommand(id);
+    const findBlogSpy = jest
+      .spyOn(blogsRepository, 'findOrFail')
+      .mockResolvedValue(blog);
 
-    const findSpy = jest
-      .spyOn(blogsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id,
-        name,
-        description,
-        websiteUrl,
-        isMembership,
-        createdAt,
-      });
+    const saveBlogSpy = jest.spyOn(blogsRepository, 'save');
 
-    const deleteSpy = jest
-      .spyOn(blogsSqlRepository, 'delete')
-      .mockResolvedValue(undefined);
+    const command = new DeleteBlogCommand(blogId);
 
-    const result = await deleteBlogUseCase.execute(command);
+    await expect(deleteBlogUseCase.execute(command)).resolves.toBeUndefined();
 
-    expect(result).toBeUndefined();
-    expect(findSpy).toHaveBeenCalledTimes(1);
-    expect(findSpy).toHaveBeenCalledWith(command.id);
-    expect(deleteSpy).toHaveBeenCalledTimes(1);
-    expect(deleteSpy).toHaveBeenCalledWith(id);
+    expect(findBlogSpy).toHaveBeenCalledTimes(1);
+    expect(findBlogSpy).toHaveBeenCalledWith(blogId);
+    expect(blog.deletedAt).toBeInstanceOf(Date);
+    expect(saveBlogSpy).toHaveBeenCalledTimes(1);
+    expect(saveBlogSpy).toHaveBeenCalledWith(blog);
   });
 
-  it('should throw NotFound and not delete if the blog does not exist', async () => {
-    const id = '1';
-    const command = new DeleteBlogCommand(id);
-
+  it('should throw NotFound and not save if the blog does not exist', async () => {
     const error = new DomainException({
       code: DomainExceptionCode.NotFound,
-      message: 'Blog Not Found',
+      message: 'Blog not found',
     });
 
-    const findSpy = jest
-      .spyOn(blogsSqlRepository, 'findOrNotFoundFail')
+    const findBlogSpy = jest
+      .spyOn(blogsRepository, 'findOrFail')
       .mockRejectedValue(error);
 
-    const deleteSpy = jest.spyOn(blogsSqlRepository, 'delete');
+    const saveBlogSpy = jest.spyOn(blogsRepository, 'save');
+
+    const command = new DeleteBlogCommand(blogId);
 
     await expect(deleteBlogUseCase.execute(command)).rejects.toBe(error);
 
-    expect(findSpy).toHaveBeenCalledWith(id);
-    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(findBlogSpy).toHaveBeenCalledTimes(1);
+    expect(findBlogSpy).toHaveBeenCalledWith(blogId);
+    expect(saveBlogSpy).not.toHaveBeenCalled();
   });
 });

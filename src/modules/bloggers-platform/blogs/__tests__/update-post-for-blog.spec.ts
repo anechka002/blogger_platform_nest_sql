@@ -1,223 +1,173 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { BlogsSqlRepository } from '../infrastructure/blogs-sql.repository';
 import { expect, jest } from '@jest/globals';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { DomainException } from '../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
-import { PostsSqlRepository } from '../../posts/infrastructure/posts-sql.repository';
+import { Post } from '../../posts/domain/entities/post.entity';
+import { PostsRepository } from '../../posts/infrastructure/posts.repository';
 import {
   UpdatePostForBlogCommand,
   UpdatePostForBlogUseCase,
 } from '../application/use-cases/update-post-for-blog.use-case';
-import { UpdatePostForBlogDto } from '../dto/create-post-for-blog.dto';
+import { Blog } from '../domain/entities/blog.entity';
+import { BlogsRepository } from '../infrastructure/blogs.repository';
+import { UpdatePostDto } from '../../posts/dto/create-post.dto';
 
 describe('UpdatePostForBlogUseCase', () => {
   let updatePostForBlogUseCase: UpdatePostForBlogUseCase;
-  let blogsSqlRepository: BlogsSqlRepository;
-  let postsSqlRepository: PostsSqlRepository;
+  let blogsRepository: BlogsRepository;
+  let postsRepository: PostsRepository;
+
+  const blogId = 'blog-1';
+  const postId = 'post-1';
+
+  const originalDetails = {
+    title: 'Original post',
+    shortDescription: 'Original description',
+    content: 'Original content',
+  };
+
+  const body: UpdatePostDto = {
+    title: 'Updated post',
+    shortDescription: 'Updated description',
+    content: 'Updated content',
+  };
+
+  function makeBlog(): Blog {
+    const blog = Blog.createInstanceBlog({
+      name: 'Test blog',
+      description: 'Blog description',
+      websiteUrl: 'https://test.blog',
+    });
+    blog.id = blogId;
+
+    return blog;
+  }
+
+  function makePost(ownerBlogId: string): Post {
+    const post = Post.createInstancePost({
+      ...originalDetails,
+      blogId: ownerBlogId,
+    });
+    post.id = postId;
+
+    return post;
+  }
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        // Nest создаст экземпляр use case.
         UpdatePostForBlogUseCase,
-
-        // Вместо настоящего репозитория передаст эту заглушку.
         {
-          provide: BlogsSqlRepository,
+          provide: BlogsRepository,
           useValue: {
-            findOrNotFoundFail: jest.fn(),
+            findOrFail: jest.fn(),
           },
         },
         {
-          provide: PostsSqlRepository,
+          provide: PostsRepository,
           useValue: {
-            findOrNotFoundFail: jest.fn(),
-            updatePostForBlog: jest.fn(), // создание заглушки
+            findOrFail: jest.fn(),
+            save: jest.fn(),
           },
         },
       ],
-    }).compile(); // собирает описанный тестовый модуль
+    }).compile();
 
-    // Получаем use case и ту же заглушку, которая передана ему.
-    // настоящий экземпляр use case;
-    updatePostForBlogUseCase = module.get<UpdatePostForBlogUseCase>(
-      UpdatePostForBlogUseCase,
-    );
-    // заглушка репозитория блогов;
-    blogsSqlRepository = module.get<BlogsSqlRepository>(BlogsSqlRepository);
-    // заглушка репозитория постов.
-    postsSqlRepository = module.get(PostsSqlRepository);
+    updatePostForBlogUseCase = module.get(UpdatePostForBlogUseCase);
+    blogsRepository = module.get(BlogsRepository);
+    postsRepository = module.get(PostsRepository);
   });
 
-  it('should update a post for an existing blog', async () => {
-    const blogId = 'blog-1';
-    const postId = 'post-1';
-
-    const body: UpdatePostForBlogDto = {
-      title: 'Update post',
-      shortDescription: 'Post description',
-      content: 'Post content',
-    };
-
+  it('should update and save a post that belongs to the requested blog', async () => {
     const command = new UpdatePostForBlogCommand(blogId, postId, body);
+    const post = makePost(blogId);
 
     const findBlogSpy = jest
-      .spyOn(blogsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: blogId,
-        name: 'Test blog',
-        description: 'Blog description',
-        websiteUrl: 'https://test.blog',
-        isMembership: false,
-        createdAt: new Date(),
-      });
+      .spyOn(blogsRepository, 'findOrFail')
+      .mockResolvedValue(makeBlog());
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: postId,
-        blogId: blogId,
-        title: 'Test post',
-        shortDescription: 'Post description',
-        content: 'Post content',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postsRepository, 'findOrFail')
+      .mockResolvedValue(post);
 
-    const updatePostForBlogSpy = jest
-      .spyOn(postsSqlRepository, 'updatePostForBlog')
-      .mockResolvedValue(undefined);
+    const savePostSpy = jest.spyOn(postsRepository, 'save');
 
-    const result = await updatePostForBlogUseCase.execute(command);
+    await expect(
+      updatePostForBlogUseCase.execute(command),
+    ).resolves.toBeUndefined();
 
-    expect(result).toBeUndefined();
-    expect(findBlogSpy).toHaveBeenCalledTimes(1);
-    expect(findBlogSpy).toHaveBeenCalledWith(command.blogId);
-    expect(findPostSpy).toHaveBeenCalledTimes(1);
-    expect(findPostSpy).toHaveBeenCalledWith(command.postId);
-    expect(updatePostForBlogSpy).toHaveBeenCalledTimes(1);
-    expect(updatePostForBlogSpy).toHaveBeenCalledWith(blogId, postId, body);
+    expect(findBlogSpy).toHaveBeenCalledWith(blogId);
+    expect(findPostSpy).toHaveBeenCalledWith(postId);
+    expect(savePostSpy).toHaveBeenCalledTimes(1);
+
+    const [savedPost] = savePostSpy.mock.calls[0];
+    expect(savedPost).toBe(post);
+    expect(savedPost).toMatchObject({
+      id: postId,
+      blogId,
+      ...body,
+    });
   });
 
-  it('should throw NotFound and not update a post if the blog does not exist', async () => {
-    const blogId = 'blog-1';
-    const postId = 'post-1';
-
-    const body: UpdatePostForBlogDto = {
-      title: 'Update post',
-      shortDescription: 'Post description',
-      content: 'Post content',
-    };
-
+  it('should throw NotFound without looking up the post if the blog does not exist', async () => {
     const command = new UpdatePostForBlogCommand(blogId, postId, body);
-
     const error = new DomainException({
       code: DomainExceptionCode.NotFound,
-      message: 'Blog Not Found',
+      message: 'Blog not found',
     });
 
     const findBlogSpy = jest
-      .spyOn(blogsSqlRepository, 'findOrNotFoundFail')
+      .spyOn(blogsRepository, 'findOrFail')
       .mockRejectedValue(error);
 
-    const findPostSpy = jest.spyOn(postsSqlRepository, 'findOrNotFoundFail');
-
-    const updatePostForBlogSpy = jest.spyOn(
-      postsSqlRepository,
-      'updatePostForBlog',
-    );
+    const findPostSpy = jest.spyOn(postsRepository, 'findOrFail');
+    const savePostSpy = jest.spyOn(postsRepository, 'save');
 
     await expect(updatePostForBlogUseCase.execute(command)).rejects.toBe(error);
 
     expect(findBlogSpy).toHaveBeenCalledWith(blogId);
     expect(findPostSpy).not.toHaveBeenCalled();
-    expect(updatePostForBlogSpy).not.toHaveBeenCalled();
+    expect(savePostSpy).not.toHaveBeenCalled();
   });
 
-  it('the blog was found, but the post was not found', async () => {
-    const blogId = 'blog-1';
-    const postId = 'post-1';
-
-    const body: UpdatePostForBlogDto = {
-      title: 'Update post',
-      shortDescription: 'Post description',
-      content: 'Post content',
-    };
-
+  it('should throw NotFound and not save if the post does not exist', async () => {
     const command = new UpdatePostForBlogCommand(blogId, postId, body);
-
     const error = new DomainException({
       code: DomainExceptionCode.NotFound,
-      message: 'Post Not Found',
+      message: 'Post not found',
     });
 
     const findBlogSpy = jest
-      .spyOn(blogsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: blogId,
-        name: 'Test blog',
-        description: 'Blog description',
-        websiteUrl: 'https://test.blog',
-        isMembership: false,
-        createdAt: new Date(),
-      });
+      .spyOn(blogsRepository, 'findOrFail')
+      .mockResolvedValue(makeBlog());
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
+      .spyOn(postsRepository, 'findOrFail')
       .mockRejectedValue(error);
 
-    const updatePostForBlogSpy = jest.spyOn(
-      postsSqlRepository,
-      'updatePostForBlog',
-    );
+    const savePostSpy = jest.spyOn(postsRepository, 'save');
 
     await expect(updatePostForBlogUseCase.execute(command)).rejects.toBe(error);
 
-    expect(findBlogSpy).toHaveBeenCalledTimes(1);
-    expect(findBlogSpy).toHaveBeenCalledWith(command.blogId);
+    expect(findBlogSpy).toHaveBeenCalledWith(blogId);
     expect(findPostSpy).toHaveBeenCalledWith(postId);
-    expect(updatePostForBlogSpy).not.toHaveBeenCalled();
+    expect(savePostSpy).not.toHaveBeenCalled();
   });
 
-  it('should throw Not Found and not update the post if it belongs to a different blog', async () => {
-    const blogId = 'blog-1';
-    const postId = 'post-1';
-
-    const body: UpdatePostForBlogDto = {
-      title: 'Update post',
-      shortDescription: 'Post description',
-      content: 'Post content',
-    };
-
+  it('should throw NotFound and leave the post unchanged if it belongs to another blog', async () => {
     const command = new UpdatePostForBlogCommand(blogId, postId, body);
+    const otherBlogId = 'blog-2';
+    const post = makePost(otherBlogId);
 
     const findBlogSpy = jest
-      .spyOn(blogsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: blogId,
-        name: 'Test blog',
-        description: 'Blog description',
-        websiteUrl: 'https://test.blog',
-        isMembership: false,
-        createdAt: new Date(),
-      });
+      .spyOn(blogsRepository, 'findOrFail')
+      .mockResolvedValue(makeBlog());
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: postId,
-        blogId: 'blog-2',
-        title: 'Test post',
-        shortDescription: 'Post description',
-        content: 'Post content',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postsRepository, 'findOrFail')
+      .mockResolvedValue(post);
 
-    const updatePostForBlogSpy = jest.spyOn(
-      postsSqlRepository,
-      'updatePostForBlog',
-    );
+    const savePostSpy = jest.spyOn(postsRepository, 'save');
 
     await expect(
       updatePostForBlogUseCase.execute(command),
@@ -226,10 +176,13 @@ describe('UpdatePostForBlogUseCase', () => {
       message: 'Post not found in this blog',
     });
 
-    expect(findBlogSpy).toHaveBeenCalledTimes(1);
-    expect(findBlogSpy).toHaveBeenCalledWith(command.blogId);
-    expect(findPostSpy).toHaveBeenCalledTimes(1);
-    expect(findPostSpy).toHaveBeenCalledWith(command.postId);
-    expect(updatePostForBlogSpy).not.toHaveBeenCalled();
+    expect(findBlogSpy).toHaveBeenCalledWith(blogId);
+    expect(findPostSpy).toHaveBeenCalledWith(postId);
+    expect(post).toMatchObject({
+      id: postId,
+      blogId: otherBlogId,
+      ...originalDetails,
+    });
+    expect(savePostSpy).not.toHaveBeenCalled();
   });
 });

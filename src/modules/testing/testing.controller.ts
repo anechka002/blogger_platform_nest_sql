@@ -21,8 +21,8 @@ export class TestingController {
       // await manager.query('DELETE FROM public.comment_likes');
       // await manager.query('DELETE FROM public.comments');
       // await manager.query('DELETE FROM public.post_likes');
-      // await manager.query('DELETE FROM public.posts');
-      // await manager.query('DELETE FROM public.blogs');
+      await manager.query('DELETE FROM public.post');
+      await manager.query('DELETE FROM public.blog');
 
       // Затем пользователей
       // await manager.query('DELETE FROM public.devices');

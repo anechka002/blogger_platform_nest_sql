@@ -10,7 +10,7 @@ import {
 } from '@nestjs/swagger';
 
 import { APIErrorResult } from '../../../../../../core/exceptions/filters/api-error-result';
-import { UpdatePostForBlogInputDto } from '../../input-dto/update-post-for-blog.input-dto';
+import { UpdatePostInputDto } from '../../../../posts/api/input-dto/update-post.input-dto';
 
 export function UpdatePostForBlogSwagger() {
   return applyDecorators(
@@ -32,7 +32,7 @@ export function UpdatePostForBlogSwagger() {
 
     ApiBody({
       description: 'Data for updating',
-      type: UpdatePostForBlogInputDto,
+      type: UpdatePostInputDto,
     }),
 
     ApiNoContentResponse({

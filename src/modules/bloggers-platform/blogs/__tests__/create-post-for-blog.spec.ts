@@ -1,116 +1,107 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { BlogsSqlRepository } from '../infrastructure/blogs-sql.repository';
 import { expect, jest } from '@jest/globals';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { DomainException } from '../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
-import { PostsSqlRepository } from '../../posts/infrastructure/posts-sql.repository';
+import { Post } from '../../posts/domain/entities/post.entity';
+import { PostsRepository } from '../../posts/infrastructure/posts.repository';
 import {
   CreatePostForBlogCommand,
   CreatePostForBlogUseCase,
 } from '../application/use-cases/create-post-for-blog.use-case';
-import { CreatePostForBlogDto } from '../dto/create-post-for-blog.dto';
+import { Blog } from '../domain/entities/blog.entity';
+import { BlogsRepository } from '../infrastructure/blogs.repository';
+import { CreatePostDto } from '../../posts/dto/create-post.dto';
 
 describe('CreatePostForBlogUseCase', () => {
   let createPostForBlogUseCase: CreatePostForBlogUseCase;
-  let blogsSqlRepository: BlogsSqlRepository;
-  let postsSqlRepository: PostsSqlRepository;
+  let blogsRepository: BlogsRepository;
+  let postsRepository: PostsRepository;
+
+  const blogId = 'blog-1';
+  const postId = 'post-1';
+
+  const body: CreatePostDto = {
+    title: 'Create post',
+    shortDescription: 'Post description',
+    content: 'Post content',
+  };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        // Nest создаст экземпляр use case.
         CreatePostForBlogUseCase,
-
-        // Вместо настоящего репозитория передаст эту заглушку.
         {
-          provide: BlogsSqlRepository,
+          provide: BlogsRepository,
           useValue: {
-            findOrNotFoundFail: jest.fn(),
+            findOrFail: jest.fn(),
           },
         },
         {
-          provide: PostsSqlRepository,
+          provide: PostsRepository,
           useValue: {
-            createPostForBlog: jest.fn(), // создание заглушки
+            createPost: jest.fn(),
           },
         },
       ],
-    }).compile(); // собирает описанный тестовый модуль
+    }).compile();
 
-    // Получаем use case и ту же заглушку, которая передана ему.
-    // настоящий экземпляр use case;
-    createPostForBlogUseCase = module.get<CreatePostForBlogUseCase>(
-      CreatePostForBlogUseCase,
-    );
-    // заглушку репозитория блогов;
-    blogsSqlRepository = module.get<BlogsSqlRepository>(BlogsSqlRepository);
-    // заглушку репозитория постов.
-    postsSqlRepository = module.get(PostsSqlRepository);
+    createPostForBlogUseCase = module.get(CreatePostForBlogUseCase);
+    blogsRepository = module.get(BlogsRepository);
+    postsRepository = module.get(PostsRepository);
   });
 
-  it('should create a post for an existing blog', async () => {
-    const blogId = 'blog-1';
-    const postId = 'post-1';
-
-    const body: CreatePostForBlogDto = {
-      title: 'Create post',
-      shortDescription: 'Post description',
-      content: 'Post content',
-    };
-
+  it('should create a post for an existing blog and return its id', async () => {
     const command = new CreatePostForBlogCommand(blogId, body);
 
-    const findSpy = jest
-      .spyOn(blogsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: blogId,
-        name: 'Test blog',
-        description: 'Blog description',
-        websiteUrl: 'https://test.blog',
-        isMembership: false,
-        createdAt: new Date(),
-      });
+    const blog = Blog.createInstanceBlog({
+      name: 'Test blog',
+      description: 'Blog description',
+      websiteUrl: 'https://test.blog',
+    });
+    blog.id = blogId;
 
-    const createPostForBlogSpy = jest
-      .spyOn(postsSqlRepository, 'createPostForBlog')
+    const findBlogSpy = jest
+      .spyOn(blogsRepository, 'findOrFail')
+      .mockResolvedValue(blog);
+
+    const createPostSpy = jest
+      .spyOn(postsRepository, 'createPost')
       .mockResolvedValue(postId);
 
     const result = await createPostForBlogUseCase.execute(command);
 
+    expect(findBlogSpy).toHaveBeenCalledTimes(1);
+    expect(findBlogSpy).toHaveBeenCalledWith(blogId);
+    expect(createPostSpy).toHaveBeenCalledTimes(1);
+
+    // Проверяем сущность, которую юзкейс передал в репозиторий.
+    const [post] = createPostSpy.mock.calls[0];
+    expect(post).toBeInstanceOf(Post);
+    expect(post).toMatchObject({
+      ...body,
+      blogId,
+    });
+
     expect(result).toBe(postId);
-    expect(findSpy).toHaveBeenCalledTimes(1);
-    expect(findSpy).toHaveBeenCalledWith(command.blogId);
-    expect(createPostForBlogSpy).toHaveBeenCalledTimes(1);
-    expect(createPostForBlogSpy).toHaveBeenCalledWith(blogId, body);
   });
 
   it('should throw NotFound and not create a post if the blog does not exist', async () => {
-    const blogId = 'blog-1';
-
-    const body: CreatePostForBlogDto = {
-      title: 'Create post',
-      shortDescription: 'Post description',
-      content: 'Post content',
-    };
     const command = new CreatePostForBlogCommand(blogId, body);
 
     const error = new DomainException({
       code: DomainExceptionCode.NotFound,
-      message: 'Blog Not Found',
+      message: 'Blog not found',
     });
 
-    const findSpy = jest
-      .spyOn(blogsSqlRepository, 'findOrNotFoundFail')
+    const findBlogSpy = jest
+      .spyOn(blogsRepository, 'findOrFail')
       .mockRejectedValue(error);
 
-    const createPostForBlogSpy = jest.spyOn(
-      postsSqlRepository,
-      'createPostForBlog',
-    );
+    const createPostSpy = jest.spyOn(postsRepository, 'createPost');
 
     await expect(createPostForBlogUseCase.execute(command)).rejects.toBe(error);
 
-    expect(findSpy).toHaveBeenCalledWith(blogId);
-    expect(createPostForBlogSpy).not.toHaveBeenCalled();
+    expect(findBlogSpy).toHaveBeenCalledWith(blogId);
+    expect(createPostSpy).not.toHaveBeenCalled();
   });
 });
