@@ -1,123 +1,94 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { expect, jest } from '@jest/globals';
-import { DomainException } from '../../../../core/exceptions/domain-exceptions';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Test } from '@nestjs/testing';
+
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
-import { CommentsSqlRepository } from '../infrastructure/comments-sql.repository';
 import {
   UpdateCommentCommand,
   UpdateCommentUseCase,
 } from '../application/use-cases/update-comment.use-case';
+import { Comment } from '../domain/entities/comment.entity';
+import { CommentsRepository } from '../infrastructure/comments.repository';
 
 describe('UpdateCommentUseCase', () => {
-  let updateCommentUseCase: UpdateCommentUseCase;
-  let commentsSqlRepository: CommentsSqlRepository;
+  let useCase: UpdateCommentUseCase;
+  let repository: jest.Mocked<Pick<CommentsRepository, 'findById' | 'save'>>;
+
+  const commentId = 'comment-1';
+  const ownerId = 'user-1';
+  const originalContent = 'This is the original comment.';
+  const updatedContent = 'This is the updated comment.';
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    repository = {
+      findById: jest.fn<CommentsRepository['findById']>(),
+      save: jest.fn<CommentsRepository['save']>(),
+    };
+
+    const moduleRef = await Test.createTestingModule({
       providers: [
-        // Nest создаст экземпляр use case.
         UpdateCommentUseCase,
-
-        // Вместо настоящего репозитория передаст эту заглушку.
-        {
-          provide: CommentsSqlRepository,
-          useValue: {
-            findById: jest.fn(),
-            updateComment: jest.fn(), // создание заглушки
-          },
-        },
+        { provide: CommentsRepository, useValue: repository },
       ],
-    }).compile(); // собирает описанный тестовый модуль
+    }).compile();
 
-    // Получаем use case и ту же заглушку, которая передана ему.
-    updateCommentUseCase =
-      module.get<UpdateCommentUseCase>(UpdateCommentUseCase);
-    commentsSqlRepository = module.get<CommentsSqlRepository>(
-      CommentsSqlRepository,
-    );
+    useCase = moduleRef.get(UpdateCommentUseCase);
   });
 
-  it('should update a comment', async () => {
-    const commentId = 'commentId-1';
-    const postId = 'postId-1';
-    const userId = 'userId-1';
-    const dto = { content: 'bla' };
+  function createComment(): Comment {
+    const comment = new Comment();
+    comment.id = commentId;
+    comment.userId = ownerId;
+    comment.postId = 'post-1';
+    comment.content = originalContent;
+    comment.deletedAt = null;
+    return comment;
+  }
 
-    const command = new UpdateCommentCommand(userId, commentId, dto);
+  it('should update the content when requested by the author', async () => {
+    const comment = createComment();
+    repository.findById.mockResolvedValue(comment);
 
-    const findSpy = jest
-      .spyOn(commentsSqlRepository, 'findById')
-      .mockResolvedValue({
-        id: commentId,
-        content: 'Test comment',
-        postId,
-        userId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+    const command = new UpdateCommentCommand(ownerId, commentId, {
+      content: updatedContent,
+    });
 
-    const updateSpy = jest
-      .spyOn(commentsSqlRepository, 'updateComment')
-      .mockResolvedValue(undefined);
+    await expect(useCase.execute(command)).resolves.toBeUndefined();
 
-    const result = await updateCommentUseCase.execute(command);
-
-    expect(result).toBeUndefined();
-    expect(findSpy).toHaveBeenCalledTimes(1);
-    expect(findSpy).toHaveBeenCalledWith(command.commentId);
-    expect(updateSpy).toHaveBeenCalledTimes(1);
-    expect(updateSpy).toHaveBeenCalledWith(commentId, dto.content);
+    expect(repository.findById).toHaveBeenCalledWith(commentId);
+    expect(comment.content).toBe(updatedContent);
+    expect(repository.save).toHaveBeenCalledTimes(1);
+    expect(repository.save).toHaveBeenCalledWith(comment);
   });
 
-  it('should throw NotFound and not update if the comment does not exist', async () => {
-    const commentId = 'commentId-1';
-    const userId = 'userId-1';
-    const dto = { content: 'bla' };
+  it('should throw NotFound when the comment does not exist', async () => {
+    repository.findById.mockResolvedValue(null);
 
-    const command = new UpdateCommentCommand(userId, commentId, dto);
+    const command = new UpdateCommentCommand(ownerId, commentId, {
+      content: updatedContent,
+    });
 
-    const error = new DomainException({
+    await expect(useCase.execute(command)).rejects.toMatchObject({
       code: DomainExceptionCode.NotFound,
-      message: 'Blog Not Found',
     });
 
-    const findSpy = jest
-      .spyOn(commentsSqlRepository, 'findById')
-      .mockRejectedValue(error);
-
-    const updateSpy = jest.spyOn(commentsSqlRepository, 'updateComment');
-
-    await expect(updateCommentUseCase.execute(command)).rejects.toBe(error);
-
-    expect(findSpy).toHaveBeenCalledWith(commentId);
-    expect(updateSpy).not.toHaveBeenCalled();
+    expect(repository.findById).toHaveBeenCalledWith(commentId);
+    expect(repository.save).not.toHaveBeenCalled();
   });
 
-  it('should throw Forbidden and not update a comment owned by another user', async () => {
-    const commentId = 'comment-1';
-    const ownerId = 'user-1';
+  it('should throw Forbidden when another user tries to update the comment', async () => {
+    const comment = createComment();
+    repository.findById.mockResolvedValue(comment);
+
     const requesterId = 'user-2';
-    const content = 'test content';
-
-    jest.spyOn(commentsSqlRepository, 'findById').mockResolvedValue({
-      id: commentId,
-      postId: 'post-1',
-      userId: ownerId,
-      content: 'Test comment',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-
-    const updateSpy = jest.spyOn(commentsSqlRepository, 'updateComment');
-
     const command = new UpdateCommentCommand(requesterId, commentId, {
-      content,
+      content: updatedContent,
     });
 
-    await expect(updateCommentUseCase.execute(command)).rejects.toMatchObject({
+    await expect(useCase.execute(command)).rejects.toMatchObject({
       code: DomainExceptionCode.Forbidden,
     });
 
-    expect(updateSpy).not.toHaveBeenCalled();
+    expect(comment.content).toBe(originalContent);
+    expect(repository.save).not.toHaveBeenCalled();
   });
 });

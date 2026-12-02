@@ -9,31 +9,29 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { CommentViewDto } from './view-dto/comment.view-dto';
+import { CommentViewDto } from '../api/view-dto/comment.view-dto';
 import { CommandBus } from '@nestjs/cqrs';
-import { GetCommentByIdSwagger } from './swagger/get-comment-by-id.swagger.decorator';
+import { GetCommentByIdSwagger } from '../api/swagger/get-comment-by-id.swagger.decorator';
 import { UpdateCommentCommand } from '../application/use-cases/update-comment.use-case';
-import { CommentForPostInputDto } from './input-dto/comment-for-post.input-dto';
+import { CommentForPostInputDto } from '../api/input-dto/comment-for-post.input-dto';
 import { ExtractUserFromRequest } from '../../../../core/decorators/user/param/extract-user-from-request.decorator';
 import { UserContextDto } from '../../../user-accounts/users/guards/dto/user-context.dto';
 import { JwtAuthGuard } from '../../../../core/guards/bearer/jwt-auth.guard';
-import { UpdateCommentSwagger } from './swagger/update-comment.swagger.decorator';
+import { UpdateCommentSwagger } from '../api/swagger/update-comment.swagger.decorator';
 import { DeleteCommentCommand } from '../application/use-cases/delete-comment.use-case';
-import { DeleteCommentSwagger } from './swagger/delete-comment.swagger.decorator';
+import { DeleteCommentSwagger } from '../api/swagger/delete-comment.swagger.decorator';
 import { LikeStatusInputDto } from '../../../../core/dto/like-status.input-dto';
 import { UpdateLikeStatusCommand } from '../application/use-cases/update-like-status.use-case';
-import { LikeStatusForCommentSwagger } from './swagger/like-status-for-comment.swagger.decorator';
+import { LikeStatusForCommentSwagger } from '../api/swagger/like-status-for-comment.swagger.decorator';
 import { JwtOptionalAuthGuard } from '../../../../core/guards/bearer/jwt-optional-auth.guard';
 import { ExtractUserFromRequestOptional } from '../../../../core/decorators/user/param/extract-user-from-request-optional.decorator';
-import { CommentsSqlQueryRepository } from '../infrastructure/query/comments-sql.query-repository';
-import { CommentMapper } from './mappers/comment.mapper';
+import { CommentsQueryRepository } from '../infrastructure/query/comments.query-repository';
 
 @Controller('comments')
 export class CommentsController {
   constructor(
-    private commentsSqlQueryRepository: CommentsSqlQueryRepository,
+    private commentsQueryRepository: CommentsQueryRepository,
     private readonly commandBus: CommandBus,
-    private readonly commentMapper: CommentMapper,
   ) {}
 
   @GetCommentByIdSwagger()
@@ -44,12 +42,12 @@ export class CommentsController {
     @ExtractUserFromRequestOptional() user: UserContextDto | null,
   ): Promise<CommentViewDto> {
     // NestJS будет дожидаться, когда промис зарезолвится и затем NestJS вернёт результат клиенту
-    const comment = await this.commentsSqlQueryRepository.getByIdOrNotFoundFail(
+    const comment = await this.commentsQueryRepository.getByIdOrFail(
       id,
       user?.id,
     );
 
-    return this.commentMapper.toCommentViewModel(comment);
+    return CommentViewDto.mapToView(comment);
   }
 
   @UpdateCommentSwagger()

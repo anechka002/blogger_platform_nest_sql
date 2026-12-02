@@ -1,7 +1,7 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
-import { CommentsSqlRepository } from '../../infrastructure/comments-sql.repository';
+import { CommentsRepository } from '../../infrastructure/comments.repository';
 
 export class DeleteCommentCommand {
   constructor(
@@ -15,9 +15,9 @@ export class DeleteCommentUseCase implements ICommandHandler<
   DeleteCommentCommand,
   void
 > {
-  constructor(private readonly commentsSqlRepository: CommentsSqlRepository) {}
+  constructor(private readonly commentsRepository: CommentsRepository) {}
   async execute({ userId, commentId }: DeleteCommentCommand): Promise<void> {
-    const comment = await this.commentsSqlRepository.findById(commentId);
+    const comment = await this.commentsRepository.findById(commentId);
     if (!comment) {
       throw new DomainException({
         code: DomainExceptionCode.NotFound,
@@ -32,6 +32,8 @@ export class DeleteCommentUseCase implements ICommandHandler<
       });
     }
 
-    await this.commentsSqlRepository.deleteComment(comment.id);
+    comment.makeDeleted();
+
+    await this.commentsRepository.save(comment);
   }
 }

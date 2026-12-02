@@ -1,6 +1,6 @@
-import { CommentDocument } from '../../domain/comment.entity';
 import { ApiProperty } from '@nestjs/swagger';
 import { LikeStatus } from '../../../../../core/enum/like-status';
+import { Comment } from '../../domain/entities/comment.entity';
 
 class Info {
   @ApiProperty()
@@ -37,21 +37,21 @@ export class CommentViewDto {
   @ApiProperty({ type: LikeInfo })
   likesInfo: LikeInfo;
 
-  static mapToView(
-    comment: CommentDocument,
-    myStatus: LikeStatus,
-  ): CommentViewDto {
+  static mapToView(comment: Comment): CommentViewDto {
     const dto = new this();
 
     dto.id = comment.id;
     dto.content = comment.content;
-    dto.commentatorInfo = comment.commentatorInfo;
+    dto.commentatorInfo = {
+      userId: comment.userId,
+      userLogin: comment.user.login,
+    };
     dto.createdAt = comment.createdAt;
 
     dto.likesInfo = {
-      likesCount: comment.likesCount,
-      dislikesCount: comment.dislikesCount,
-      myStatus,
+      likesCount: 0,
+      dislikesCount: 0,
+      myStatus: LikeStatus.None,
     };
 
     return dto;

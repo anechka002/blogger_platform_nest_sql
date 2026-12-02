@@ -1,49 +1,92 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { CommentViewDto } from '../../api/view-dto/comment.view-dto';
-import type { CommentModelType } from '../../domain/comment.entity';
-import { Comment } from '../../domain/comment.entity';
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { Comment } from '../../domain/entities/comment.entity';
+import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
+import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
 import { GetPostsQueryParams } from '../../../posts/api/input-dto/get-posts-query-params.input-dto';
-import { PaginationViewDto } from '../../../../../core/dto/base.paginated.view-dto';
-import { QueryFilter } from 'mongoose';
-import { LikeStatus } from '../../../../../core/enum/like-status';
-import { CommentLike } from '../../domain/comment-like.entity';
-import type { CommentLikeModelType } from '../../domain/comment-like.entity';
+import { GetCommentsQueryParams } from '../../api/input-dto/get-comments-query-params.input-dto';
 
 @Injectable()
 export class CommentsQueryRepository {
   constructor(
-    @InjectModel(Comment.name) private CommentModel: CommentModelType,
-    @InjectModel(CommentLike.name)
-    private CommentLikeModel: CommentLikeModelType,
+    @InjectDataSource() protected dataSource: DataSource,
+    @InjectRepository(Comment)
+    private readonly commentRepository: Repository<Comment>,
   ) {}
 
-  async getByIdOrNotFoundFail(
-    id: string,
-    userId?: string,
-  ): Promise<CommentViewDto> {
-    const comment = await this.CommentModel.findOne({
-      _id: id,
-      deletedAt: null,
+  public async getByIdOrFail(id: string, userId?: string): Promise<Comment> {
+    const comment = await this.commentRepository.findOne({
+      where: { id },
+      relations: { user: true },
     });
 
     if (!comment) {
-      throw new NotFoundException('Comment not found');
+      throw new DomainException({
+        code: DomainExceptionCode.NotFound,
+        message: 'Comment not found',
+      });
     }
 
-    // Если пользователь авторизован,
-    // ищем его реакцию на комментарий.
-    const userReaction = userId
-      ? await this.CommentLikeModel.findOne({
-          comment_id: id,
-          user_id: userId,
-        })
-      : null;
-
-    const myStatus = userReaction?.status ?? LikeStatus.None;
-
-    return CommentViewDto.mapToView(comment, myStatus);
+    return comment;
   }
+
+  // Получаем страницу неудалённых комментариев и логины их авторов.
+  public async findCommentsByPostId({
+    postId,
+    filter,
+    userId,
+  }: {
+    postId: string;
+    filter: GetCommentsQueryParams;
+    userId?: string;
+  }): Promise<{ comments: Comment[]; totalCount: number }> {
+    const query = this.commentRepository
+      .createQueryBuilder('c')
+      .innerJoinAndSelect('c.user', 'user')
+      .where('c.postId = :postId', { postId });
+
+    const totalCount = await query.getCount();
+
+    // HTTP принимает asc/desc, а TypeORM ожидает ASC/DESC.
+    const sortDirection = filter.sortDirection.toUpperCase() as 'ASC' | 'DESC';
+
+    query
+      .orderBy(`c.${filter.sortBy}`, sortDirection)
+      .take(filter.pageSize)
+      .skip(filter.calculateSkip());
+
+    const comments = await query.getMany();
+
+    return { comments, totalCount };
+  }
+
+  // async getByIdOrNotFoundFail(
+  //   id: string,
+  //   userId?: string,
+  // ): Promise<CommentViewDto> {
+  //   const comment = await this.CommentModel.findOne({
+  //     _id: id,
+  //     deletedAt: null,
+  //   });
+  //
+  //   if (!comment) {
+  //     throw new NotFoundException('Comment not found');
+  //   }
+  //
+  //   // Если пользователь авторизован,
+  //   // ищем его реакцию на комментарий.
+  //   const userReaction = userId
+  //     ? await this.CommentLikeModel.findOne({
+  //         comment_id: id,
+  //         user_id: userId,
+  //       })
+  //     : null;
+  //
+  //   const myStatus = userReaction?.status ?? LikeStatus.None;
+  //
+  //   return CommentViewDto.mapToView(comment, myStatus);
+  // }
 
   // async findCommentsByPostId(
   //   postId: string,

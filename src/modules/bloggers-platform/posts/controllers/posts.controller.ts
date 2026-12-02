@@ -29,18 +29,16 @@ import { UpdatePostLikeStatusCommand } from '../application/use-cases/update-pos
 import { LikeStatusForPostSwagger } from '../api/swagger/like-status-for-post.swagger.decorator';
 import { JwtOptionalAuthGuard } from '../../../../core/guards/bearer/jwt-optional-auth.guard';
 import { ExtractUserFromRequestOptional } from '../../../../core/decorators/user/param/extract-user-from-request-optional.decorator';
-import { CommentsSqlQueryRepository } from '../../comments/infrastructure/query/comments-sql.query-repository';
-import { CommentMapper } from '../../comments/api/mappers/comment.mapper';
 import { GetCommentsQueryParams } from '../../comments/api/input-dto/get-comments-query-params.input-dto';
 import { PostsQueryRepository } from '../infrastructure/query/posts.query-repository';
+import { CommentsQueryRepository } from '../../comments/infrastructure/query/comments.query-repository';
 
 @Controller('posts')
 export class PostsController {
   constructor(
     private readonly commandBus: CommandBus,
     private readonly postsQueryRepository: PostsQueryRepository,
-    private readonly commentsSqlQueryRepository: CommentsSqlQueryRepository,
-    private readonly commentMapper: CommentMapper,
+    private readonly commentsQueryRepository: CommentsQueryRepository,
   ) {}
 
   @GetPostByIdSwagger()
@@ -78,32 +76,32 @@ export class PostsController {
     });
   }
 
-  // @GetCommentsForPostSwagger()
-  // @UseGuards(JwtOptionalAuthGuard)
-  // @Get(':postId/comments')
-  // async getCommentsForPost(
-  //   @Param('postId') postId: string,
-  //   @Query() query: GetCommentsQueryParams,
-  //   @ExtractUserFromRequestOptional() user: UserContextDto | null,
-  // ): Promise<PaginationViewDto<CommentViewDto>> {
-  //   await this.postsSqlQueryRepository.getByIdOrNotFoundFail(postId);
-  //   const result = await this.commentsSqlQueryRepository.findCommentsByPostId(
-  //     postId,
-  //     query,
-  //     user?.id,
-  //   );
-  //
-  //   const items = result.comments.map((comment) =>
-  //     this.commentMapper.toCommentViewModel(comment),
-  //   );
-  //
-  //   return PaginationViewDto.mapToView({
-  //     items,
-  //     totalCount: result.totalCount,
-  //     pageSize: query.pageSize,
-  //     page: query.pageNumber,
-  //   });
-  // }
+  @GetCommentsForPostSwagger()
+  @UseGuards(JwtOptionalAuthGuard)
+  @Get(':postId/comments')
+  async getCommentsForPost(
+    @Param('postId') postId: string,
+    @Query() filter: GetCommentsQueryParams,
+    @ExtractUserFromRequestOptional() user: UserContextDto | null,
+  ): Promise<PaginationViewDto<CommentViewDto>> {
+    const post = await this.postsQueryRepository.getByIdOrFail(postId);
+    const result = await this.commentsQueryRepository.findCommentsByPostId({
+      postId: post.id,
+      filter,
+      userId: user?.id,
+    });
+
+    const items = result.comments.map((comment) =>
+      CommentViewDto.mapToView(comment),
+    );
+
+    return PaginationViewDto.mapToView({
+      items,
+      totalCount: result.totalCount,
+      pageSize: filter.pageSize,
+      page: filter.pageNumber,
+    });
+  }
 
   @CreateCommentForPostSwagger()
   @UseGuards(JwtAuthGuard)
@@ -118,10 +116,9 @@ export class PostsController {
       string
     >(new CreateCommentForPostCommand(user.id, postId, body));
 
-    const comment =
-      await this.commentsSqlQueryRepository.getByIdOrNotFoundFail(result);
+    const comment = await this.commentsQueryRepository.getByIdOrFail(result);
 
-    return this.commentMapper.toCommentViewModel(comment);
+    return CommentViewDto.mapToView(comment);
   }
 
   @LikeStatusForPostSwagger()

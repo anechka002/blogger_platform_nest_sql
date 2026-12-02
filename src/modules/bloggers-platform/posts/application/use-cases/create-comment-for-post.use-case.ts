@@ -1,8 +1,9 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { UsersExternalQueryRepository } from '../../../../user-accounts/users/infrastructure/external-query/users.external-query-repository';
 import { CommentDto } from '../../../comments/dto/comment.dto';
-import { CommentsSqlRepository } from '../../../comments/infrastructure/comments-sql.repository';
 import { PostsQueryRepository } from '../../infrastructure/query/posts.query-repository';
+import { Comment } from '../../../comments/domain/entities/comment.entity';
+import { CommentsRepository } from '../../../comments/infrastructure/comments.repository';
 
 export class CreateCommentForPostCommand {
   constructor(
@@ -17,7 +18,7 @@ export class CreateCommentForPostUseCase implements ICommandHandler<CreateCommen
   constructor(
     private readonly usersExternalQueryRepository: UsersExternalQueryRepository,
     private readonly postsQueryRepository: PostsQueryRepository,
-    private readonly commentsSqlRepository: CommentsSqlRepository,
+    private readonly commentsRepository: CommentsRepository,
   ) {}
   async execute({
     userId,
@@ -28,12 +29,14 @@ export class CreateCommentForPostUseCase implements ICommandHandler<CreateCommen
     const user =
       await this.usersExternalQueryRepository.getByIdOrNotFoundFail(userId);
 
-    await this.postsQueryRepository.getByIdOrFail(postId);
+    const post = await this.postsQueryRepository.getByIdOrFail(postId);
 
-    return this.commentsSqlRepository.createComment({
+    const comment = Comment.createComment({
       userId: user.id,
-      postId,
+      postId: post.id,
       content: dto.content,
     });
+
+    return await this.commentsRepository.createComment(comment);
   }
 }

@@ -2,7 +2,7 @@ import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { CommentDto } from '../../dto/comment.dto';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
-import { CommentsSqlRepository } from '../../infrastructure/comments-sql.repository';
+import { CommentsRepository } from '../../infrastructure/comments.repository';
 
 export class UpdateCommentCommand {
   constructor(
@@ -17,13 +17,14 @@ export class UpdateCommentUseCase implements ICommandHandler<
   UpdateCommentCommand,
   void
 > {
-  constructor(private readonly commentsSqlRepository: CommentsSqlRepository) {}
+  constructor(private readonly commentsRepository: CommentsRepository) {}
   async execute({
     userId,
     commentId,
     dto,
   }: UpdateCommentCommand): Promise<void> {
-    const comment = await this.commentsSqlRepository.findById(commentId);
+    const comment = await this.commentsRepository.findById(commentId);
+
     if (!comment) {
       throw new DomainException({
         code: DomainExceptionCode.NotFound,
@@ -38,6 +39,8 @@ export class UpdateCommentUseCase implements ICommandHandler<
       });
     }
 
-    await this.commentsSqlRepository.updateComment(comment.id, dto.content);
+    comment.updateContent(dto.content);
+
+    await this.commentsRepository.save(comment);
   }
 }

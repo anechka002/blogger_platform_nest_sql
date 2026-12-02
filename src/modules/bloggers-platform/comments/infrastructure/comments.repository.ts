@@ -1,29 +1,32 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Comment, CommentDocument } from '../domain/comment.entity';
-import type { CommentModelType } from '../domain/comment.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Comment } from '../domain/entities/comment.entity';
 
 @Injectable()
 export class CommentsRepository {
   constructor(
-    @InjectModel(Comment.name) private CommentModel: CommentModelType,
+    @InjectRepository(Comment)
+    private readonly commentRepository: Repository<Comment>,
   ) {}
 
-  async createComment(comment: Comment): Promise<CommentDocument> {
-    const commentDocument = new this.CommentModel(comment);
-    await commentDocument.save();
-    return commentDocument;
+  public async createComment(comment: Comment): Promise<string> {
+    const savedComment = await this.commentRepository.save(comment);
+    return savedComment.id;
   }
 
-  async findById(id: string): Promise<CommentDocument | null> {
-    return this.CommentModel.findById(id);
+  public async findById(id: string): Promise<Comment | null> {
+    return await this.commentRepository.findOne({
+      where: { id },
+    });
   }
 
-  async saveComment(comment: CommentDocument): Promise<void> {
-    await comment.save();
+  public async save(comment: Comment): Promise<void> {
+    await this.commentRepository.save(comment);
   }
 
-  async deleteComment(comment: CommentDocument): Promise<void> {
-    await comment.deleteOne();
-  }
+  //
+  // async deleteComment(comment: CommentDocument): Promise<void> {
+  //   await comment.deleteOne();
+  // }
 }

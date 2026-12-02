@@ -9,6 +9,7 @@ import { DomainExceptionCode } from '../../../../../core/exceptions/domain-excep
 import { randomUUID } from 'node:crypto';
 import { addHours } from 'date-fns';
 import { Session } from './session.entity';
+import { Comment } from '../../../../bloggers-platform/comments/domain/entities/comment.entity';
 
 @Entity()
 export class User extends BaseDBEntity {
@@ -28,6 +29,9 @@ export class User extends BaseDBEntity {
 
   @OneToMany(() => Session, (session) => session.user, {})
   sessions: Relation<Session[]>;
+
+  @OneToMany(() => Comment, (comment) => comment.post)
+  comments: Relation<Comment[]>;
 
   // Создаёт пользователя через администратора с уже подтверждённым email.
   static createUser(dto: CreateUserDomainDto): User {
