@@ -48,8 +48,15 @@ export class PostsController {
     @Param('id') id: string,
     @ExtractUserFromRequestOptional() user: UserContextDto | null,
   ): Promise<ExtendedPostViewDto> {
-    const post = await this.postsQueryRepository.getByIdOrFail(id, user?.id);
-    return ExtendedPostViewDto.mapExtendedToView(post);
+    const result = await this.postsQueryRepository.getPostViewById(
+      id,
+      user?.id,
+    );
+
+    return ExtendedPostViewDto.mapExtendedToView({
+      post: result.post,
+      extendedLikesInfo: result.extendedLikesInfo,
+    });
   }
 
   @GetPostsSwagger()

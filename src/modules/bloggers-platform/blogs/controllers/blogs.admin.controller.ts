@@ -138,7 +138,7 @@ export class AdminBlogsController {
       string
     >(new CreatePostForBlogCommand(blogId, body));
 
-    const post = await this.postsQueryRepository.getByIdOrFail(postId);
+    const post = await this.postsQueryRepository.getPostViewById(postId);
 
     return ExtendedPostViewDto.mapExtendedToView(post);
   }

@@ -7,9 +7,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { PostsController } from './posts/controllers/posts.controller';
 import { PostsRepository } from './posts/infrastructure/posts.repository';
 import { PostsQueryRepository } from './posts/infrastructure/query/posts.query-repository';
-import { CommentsController } from './comments/api/comments.controller';
+import { CommentsController } from './comments/controllers/comments.controller';
 import { CommentsQueryRepository } from './comments/infrastructure/query/comments.query-repository';
-import { Comment, CommentSchema } from './comments/domain/comment.entity';
 import { PostLike, PostLikeSchema } from './posts/domain/post-like.entity';
 import { CreateBlogUseCase } from './blogs/application/use-cases/create-blog.use-case';
 import { UpdateBlogUseCase } from './blogs/application/use-cases/update-blog.use-case';
@@ -31,21 +30,19 @@ import { PostLikesRepository } from './posts/infrastructure/post-like.repository
 import { AdminBlogsController } from './blogs/controllers/blogs.admin.controller';
 import { UpdatePostForBlogUseCase } from './blogs/application/use-cases/update-post-for-blog.use-case';
 import { DeletePostForBlogUseCase } from './blogs/application/use-cases/delete-post-for-blog.use-case';
-import { CommentsSqlRepository } from './comments/infrastructure/comments-sql.repository';
-import { CommentsSqlQueryRepository } from './comments/infrastructure/query/comments-sql.query-repository';
-import { CommentMapper } from './comments/api/mappers/comment.mapper';
 import { PostLikesSqlRepository } from './posts/infrastructure/post-like-sql.repository';
 import { CommentLikesSqlRepository } from './comments/infrastructure/comment-like-sql.repository';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Blog } from './blogs/domain/entities/blog.entity';
-import { Post } from './posts/domain/entities/post.entity';
+import { PostEntity } from './posts/domain/entities/post.entity';
+import { Comment } from './comments/domain/entities/comment.entity';
+import { PostLikesEntity } from './posts/domain/entities/post-like.entity';
 
 @Module({
   imports: [
     // CqrsModule,
     UserAccountsModule,
-    TypeOrmModule.forFeature([Blog, Post]),
-    MongooseModule.forFeature([{ name: Comment.name, schema: CommentSchema }]),
+    TypeOrmModule.forFeature([Blog, PostEntity, Comment, PostLikesEntity]),
     MongooseModule.forFeature([
       { name: PostLike.name, schema: PostLikeSchema },
     ]),
@@ -63,8 +60,6 @@ import { Post } from './posts/domain/entities/post.entity';
     BlogsRepository,
     BlogsQueryRepository,
 
-    CommentMapper,
-
     PostsRepository,
     PostsQueryRepository,
     PostLikesRepository,
@@ -75,8 +70,6 @@ import { Post } from './posts/domain/entities/post.entity';
     CommentsRepository,
     CommentLikesRepository,
 
-    CommentsSqlQueryRepository,
-    CommentsSqlRepository,
     CommentLikesSqlRepository,
 
     CreateBlogUseCase,

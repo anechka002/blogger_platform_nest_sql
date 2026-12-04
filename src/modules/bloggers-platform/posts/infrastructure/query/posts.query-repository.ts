@@ -1,44 +1,52 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
 import { GetPostsQueryParams } from '../../api/input-dto/get-posts-query-params.input-dto';
-import type { PostLikeModelType } from '../../domain/post-like.entity';
-import { PostLike } from '../../domain/post-like.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Post } from '../../domain/entities/post.entity';
+import { PostEntity } from '../../domain/entities/post.entity';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
 import { PostSortBy } from '../../api/input-dto/post-sort-by';
+import { ExtendedLikesInfo } from '../../api/view-dto/extended-post.view-dto';
+import { PostLikesRepository } from '../post-like.repository';
+import { LikeStatus } from '../../../../../core/enum/like-status';
+
+type PostWithLikes = {
+  post: PostEntity;
+  extendedLikesInfo: ExtendedLikesInfo;
+};
 
 @Injectable()
 export class PostsQueryRepository {
   constructor(
-    @InjectRepository(Post)
-    private readonly postRepository: Repository<Post>,
-    @InjectModel(PostLike.name) private PostLikeModel: PostLikeModelType,
+    @InjectRepository(PostEntity)
+    private readonly postRepository: Repository<PostEntity>,
+    private readonly postLikesRepository: PostLikesRepository,
   ) {}
 
   public async findAllPosts(
     filter: GetPostsQueryParams,
-    userId?: string,
+    userId?: string, // Кто смотрит посты. У гостя userId будет undefined.
     blogId?: string,
-  ): Promise<{ posts: Post[]; totalCount: number }> {
+  ): Promise<{
+    posts: PostWithLikes[];
+    totalCount: number;
+  }> {
     const query = this.postRepository
-      .createQueryBuilder('p')
-      .innerJoinAndSelect('p.blog', 'blog');
+      .createQueryBuilder('p') // p — псевдоним таблицы постов в запросе.
+      .innerJoinAndSelect('p.blog', 'blog'); // Загружаем блог, чтобы получить post.blog.name.
 
     // Если передан blogId, получаем посты только этого блога.
     if (blogId) {
       query.andWhere('p.blogId = :blogId', { blogId });
     }
 
-    // Считаем количество blogs до применения пагинации.
+    // Считаем все подходящие посты до применения пагинации.
     const totalCount = await query.getCount();
 
     // HTTP принимает asc/desc, а TypeORM ожидает ASC/DESC.
     const sortDirection = filter.sortDirection.toUpperCase() as 'ASC' | 'DESC';
 
-    // Для blogName сортируем посты по имени связанного блога (blog.name).
+    // Название блога хранится в blog.name. Остальные поля сортировки берём из поста.
     const sortColumn =
       filter.sortBy === PostSortBy.BlogName
         ? 'blog.name'
@@ -46,61 +54,72 @@ export class PostsQueryRepository {
 
     query
       .orderBy(sortColumn, sortDirection)
-      .limit(filter.pageSize)
-      .offset(filter.calculateSkip());
+      .take(filter.pageSize) // Сколько постов взять для страницы.
+      .skip(filter.calculateSkip()); // Сколько постов предыдущих страниц пропустить.
 
+    // Выполняем запрос и получаем массив постов текущей страницы.
     const posts = await query.getMany();
 
-    return { posts, totalCount };
+    // Собираем ID этих постов, чтобы одним запросом загрузить их реакции.
+    const postIds = posts.map((post) => post.id);
+    const reactions =
+      await this.postLikesRepository.findReactionsByPostIds(postIds);
 
-    // const filter: QueryFilter<Post> = { deletedAt: null };
-    // const posts = await this.PostModel.find(filter)
-    //   .skip(query.calculateSkip())
-    //   .sort({ [query.sortBy]: query.sortDirection })
-    //   .limit(query.pageSize);
-    // const totalCount = await this.PostModel.countDocuments(filter);
-    //
-    // const postsIds = posts.map((post) => post._id.toString());
-    //
-    // const allLikesForPosts = await this.PostLikeModel.find({
-    //   post_id: { $in: postsIds },
-    //   status: LikeStatus.Like,
-    // }).sort({
-    //   updatedAt: -1,
-    //   _id: -1,
-    // });
-    //
-    // const userReactions = userId
-    //   ? await this.PostLikeModel.find({
-    //       post_id: { $in: postsIds },
-    //       user_id: userId,
-    //     })
-    //   : [];
-    // const items = posts.map((post) => {
-    //   const postId = post._id.toString();
-    //
-    //   const newestLikes = allLikesForPosts
-    //     .filter((like) => like.post_id === postId)
-    //     .slice(0, 3);
-    //
-    //   const userReaction = userReactions.find(
-    //     (reaction) => reaction.post_id === postId,
-    //   );
-    //
-    //   const myStatus = userReaction?.status ?? LikeStatus.None;
-    //
-    //   return ExtendedPostViewDto.mapExtendedToView(post, myStatus, newestLikes);
-    // });
-    //
-    // return PaginationViewDto.mapToView({
-    //   items,
-    //   totalCount,
-    //   page: query.pageNumber,
-    //   pageSize: query.pageSize,
-    // });
+    // Сюда будем складывать каждый пост вместе с его extendedLikesInfo.
+    const postWithLikes: PostWithLikes[] = [];
+
+    for (const post of posts) {
+      // Из реакций всей страницы выбираем все лайки текущего поста.
+      const likes = reactions.filter(
+        (reaction) =>
+          reaction.postId === post.id && reaction.status === LikeStatus.Like,
+      );
+
+      // Для того же поста отдельно выбираем дизлайки.
+      const dislikes = reactions.filter(
+        (reaction) =>
+          reaction.postId === post.id && reaction.status === LikeStatus.Dislike,
+      );
+
+      // Ищем одну реакцию: совпасть должны и ID поста, и ID того, кто его смотрит.
+      const myReaction = reactions.find(
+        (r) => r.postId === post.id && userId === r.userId,
+      );
+
+      // Сортируем лайки этого поста по дате создания: сначала самые свежие.
+      const sortedLikes = likes.toSorted(
+        (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+      );
+
+      // Берём до трёх лайков и оставляем поля, которые нужны для ответа.
+      const newestLikes = sortedLikes.slice(0, 3).map((like) => ({
+        addedAt: like.createdAt,
+        userId: like.userId,
+        login: like.user.login, // Для этого findReactionsByPostIds должен загрузить связь user.
+      }));
+
+      const extendedLikesInfo = {
+        likesCount: likes.length, // Считаем все лайки поста, включая те, что не вошли в тройку.
+        dislikesCount: dislikes.length,
+        myStatus: myReaction?.status ?? LikeStatus.None, // Для гостя или при отсутствии реакции — None.
+        newestLikes,
+      };
+
+      // Сохраняем результат для текущего поста и переходим к следующему.
+      postWithLikes.push({ post, extendedLikesInfo });
+
+      // console.log('postId: ', post.id);
+      // console.log('myReaction: ', myReaction);
+      // console.log('likes:', likes);
+      // console.log('newestLikes:', newestLikes);
+      // console.log('extendedLikesInfo: ', extendedLikesInfo);
+    }
+
+    // posts — только текущая страница. totalCount — число постов на всех страницах по фильтру.
+    return { posts: postWithLikes, totalCount };
   }
 
-  public async getByIdOrFail(id: string, userId?: string): Promise<Post> {
+  public async getByIdOrFail(id: string): Promise<PostEntity> {
     const post = await this.postRepository.findOne({
       where: { id },
       relations: { blog: true },
@@ -113,31 +132,30 @@ export class PostsQueryRepository {
       });
     }
 
-    // const userReaction = userId
-    //   ? await this.PostLikeModel.findOne({ post_id: id, user_id: userId })
-    //   : null;
-    //
-    // const myStatus = userReaction?.status ?? LikeStatus.None;
-    //
-    // // Получаем последние три реакции со статусом Like.
-    // const newestLikes = await this.PostLikeModel.find({
-    //   post_id: id,
-    //   status: LikeStatus.Like,
-    // })
-    //   .sort({ updatedAt: -1 })
-    //   .limit(3);
-
-    // return ExtendedPostViewDto.mapExtendedToView(post, myStatus, newestLikes);
-
-    // return ExtendedPostViewDto.mapExtendedToView(post);
     return post;
+  }
+
+  // клиенту нужно показать один пост вместе с информацией о реакциях
+  public async getPostViewById(
+    id: string,
+    userId?: string,
+  ): Promise<{ post: PostEntity; extendedLikesInfo: ExtendedLikesInfo }> {
+    // Получаем пост вместе с блогом. Если пост не найден, здесь возникнет ошибка 404.
+    const post = await this.getByIdOrFail(id);
+
+    // Получаем счётчики, последние лайки и myStatus. Для гостя myStatus — None.
+    const extendedLikesInfo =
+      await this.postLikesRepository.getExtendedLikesInfo(post.id, userId);
+
+    // Контроллер получит оба значения и передаст их в маппер.
+    return { post, extendedLikesInfo };
   }
 
   public async findPostsByBlogId(
     blogId: string,
     filter: GetPostsQueryParams,
     userId?: string,
-  ): Promise<{ posts: Post[]; totalCount: number }> {
+  ): Promise<{ posts: PostWithLikes[]; totalCount: number }> {
     return this.findAllPosts(filter, userId, blogId);
   }
 }

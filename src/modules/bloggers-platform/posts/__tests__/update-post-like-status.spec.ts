@@ -4,9 +4,11 @@ import {
   UpdatePostLikeStatusCommand,
   UpdatePostLikeStatusUseCase,
 } from '../application/use-cases/update-post-like-status.use-case';
-import { PostsSqlRepository } from '../infrastructure/posts-sql.repository';
-import { PostLikesSqlRepository } from '../infrastructure/post-like-sql.repository';
+import { PostsRepository } from '../infrastructure/posts.repository';
+import { PostLikesRepository } from '../infrastructure/post-like.repository';
 import { UsersExternalQueryRepository } from '../../../user-accounts/users/infrastructure/external-query/users.external-query-repository';
+import { PostLikesEntity } from '../domain/entities/post-like.entity';
+import { PostEntity } from '../domain/entities/post.entity';
 import { LikeStatusDto } from '../../../../core/dto/like-status.dto';
 import { LikeStatus } from '../../../../core/enum/like-status';
 import { DomainException } from '../../../../core/exceptions/domain-exceptions';
@@ -14,8 +16,8 @@ import { DomainExceptionCode } from '../../../../core/exceptions/domain-exceptio
 
 describe('UpdatePostLikeStatusUseCase', () => {
   let updatePostLikeStatusUseCase: UpdatePostLikeStatusUseCase;
-  let postsSqlRepository: PostsSqlRepository;
-  let postLikesSqlRepository: PostLikesSqlRepository;
+  let postsRepository: PostsRepository;
+  let postLikesRepository: PostLikesRepository;
   let usersExternalQueryRepository: UsersExternalQueryRepository;
 
   beforeEach(async () => {
@@ -26,9 +28,9 @@ describe('UpdatePostLikeStatusUseCase', () => {
 
         // Вместо настоящего репозитория передаст эту заглушку.
         {
-          provide: PostsSqlRepository,
+          provide: PostsRepository,
           useValue: {
-            findOrNotFoundFail: jest.fn(), // создание заглушки
+            findOrFail: jest.fn(), // создание заглушки
           },
         },
         {
@@ -38,12 +40,11 @@ describe('UpdatePostLikeStatusUseCase', () => {
           },
         },
         {
-          provide: PostLikesSqlRepository,
+          provide: PostLikesRepository,
           useValue: {
             findReaction: jest.fn(), // создание заглушки
-            createReaction: jest.fn(), // создание заглушки
+            save: jest.fn(), // создание заглушки
             deleteReaction: jest.fn(), // создание заглушки
-            updateReaction: jest.fn(), // создание заглушки
           },
         },
       ],
@@ -53,10 +54,8 @@ describe('UpdatePostLikeStatusUseCase', () => {
     updatePostLikeStatusUseCase = module.get<UpdatePostLikeStatusUseCase>(
       UpdatePostLikeStatusUseCase,
     );
-    postsSqlRepository = module.get<PostsSqlRepository>(PostsSqlRepository);
-    postLikesSqlRepository = module.get<PostLikesSqlRepository>(
-      PostLikesSqlRepository,
-    );
+    postsRepository = module.get<PostsRepository>(PostsRepository);
+    postLikesRepository = module.get<PostLikesRepository>(PostLikesRepository);
     usersExternalQueryRepository = module.get<UsersExternalQueryRepository>(
       UsersExternalQueryRepository,
     );
@@ -71,16 +70,10 @@ describe('UpdatePostLikeStatusUseCase', () => {
     const command = new UpdatePostLikeStatusCommand(userId, postId, dto);
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: postId,
-        blogId: blogId,
-        title: 'Test post',
-        shortDescription: 'Test post description',
-        content: 'Test post content',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postsRepository, 'findOrFail')
+      .mockResolvedValue(
+        Object.assign(new PostEntity(), { id: postId, blogId }),
+      );
 
     const findUserSpy = jest
       .spyOn(usersExternalQueryRepository, 'getByIdOrNotFoundFail')
@@ -93,11 +86,11 @@ describe('UpdatePostLikeStatusUseCase', () => {
       });
 
     const findReactionSpy = jest
-      .spyOn(postLikesSqlRepository, 'findReaction')
+      .spyOn(postLikesRepository, 'findReaction')
       .mockResolvedValue(null);
 
-    const createReactionSpy = jest
-      .spyOn(postLikesSqlRepository, 'createReaction')
+    const saveSpy = jest
+      .spyOn(postLikesRepository, 'save')
       .mockResolvedValue(undefined);
 
     const result = await updatePostLikeStatusUseCase.execute(command);
@@ -109,8 +102,10 @@ describe('UpdatePostLikeStatusUseCase', () => {
     expect(findUserSpy).toHaveBeenCalledWith(userId);
     expect(findReactionSpy).toHaveBeenCalledTimes(1);
     expect(findReactionSpy).toHaveBeenCalledWith({ postId, userId });
-    expect(createReactionSpy).toHaveBeenCalledTimes(1);
-    expect(createReactionSpy).toHaveBeenCalledWith({
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    const [savedReaction] = saveSpy.mock.calls[0];
+    expect(savedReaction).toBeInstanceOf(PostLikesEntity);
+    expect(savedReaction).toMatchObject({
       postId,
       userId,
       status: LikeStatus.Like,
@@ -127,16 +122,10 @@ describe('UpdatePostLikeStatusUseCase', () => {
     const command = new UpdatePostLikeStatusCommand(userId, postId, dto);
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: postId,
-        blogId: blogId,
-        title: 'Test post',
-        shortDescription: 'Test post description',
-        content: 'Test post content',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postsRepository, 'findOrFail')
+      .mockResolvedValue(
+        Object.assign(new PostEntity(), { id: postId, blogId }),
+      );
 
     const findUserSpy = jest
       .spyOn(usersExternalQueryRepository, 'getByIdOrNotFoundFail')
@@ -148,29 +137,21 @@ describe('UpdatePostLikeStatusUseCase', () => {
         isEmailConfirmed: true,
       });
 
+    const reaction = PostLikesEntity.createReaction({
+      postId,
+      userId,
+      status: LikeStatus.Like,
+    });
+    reaction.id = postLikeId;
+
     const findReactionSpy = jest
-      .spyOn(postLikesSqlRepository, 'findReaction')
-      .mockResolvedValue({
-        id: postLikeId,
-        postId,
-        userId,
-        status: LikeStatus.Like,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postLikesRepository, 'findReaction')
+      .mockResolvedValue(reaction);
 
-    const updateReactionSpy = jest
-      .spyOn(postLikesSqlRepository, 'updateReaction')
+    const saveSpy = jest
+      .spyOn(postLikesRepository, 'save')
       .mockResolvedValue(undefined);
-
-    const createReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'deleteReaction',
-    );
+    const deleteReactionSpy = jest.spyOn(postLikesRepository, 'deleteReaction');
 
     const result = await updatePostLikeStatusUseCase.execute(command);
 
@@ -181,13 +162,9 @@ describe('UpdatePostLikeStatusUseCase', () => {
     expect(findUserSpy).toHaveBeenCalledWith(userId);
     expect(findReactionSpy).toHaveBeenCalledTimes(1);
     expect(findReactionSpy).toHaveBeenCalledWith({ postId, userId });
-    expect(updateReactionSpy).toHaveBeenCalledTimes(1);
-    expect(updateReactionSpy).toHaveBeenCalledWith({
-      postId,
-      userId,
-      status: LikeStatus.Dislike,
-    });
-    expect(createReactionSpy).not.toHaveBeenCalled();
+    expect(saveSpy).toHaveBeenCalledTimes(1);
+    expect(reaction.status).toBe(LikeStatus.Dislike);
+    expect(saveSpy.mock.calls[0][0]).toBe(reaction);
     expect(deleteReactionSpy).not.toHaveBeenCalled();
   });
 
@@ -201,16 +178,10 @@ describe('UpdatePostLikeStatusUseCase', () => {
     const command = new UpdatePostLikeStatusCommand(userId, postId, dto);
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: postId,
-        blogId: blogId,
-        title: 'Test post',
-        shortDescription: 'Test post description',
-        content: 'Test post content',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postsRepository, 'findOrFail')
+      .mockResolvedValue(
+        Object.assign(new PostEntity(), { id: postId, blogId }),
+      );
 
     const findUserSpy = jest
       .spyOn(usersExternalQueryRepository, 'getByIdOrNotFoundFail')
@@ -222,30 +193,19 @@ describe('UpdatePostLikeStatusUseCase', () => {
         isEmailConfirmed: true,
       });
 
+    const reaction = PostLikesEntity.createReaction({
+      postId,
+      userId,
+      status: LikeStatus.Like,
+    });
+    reaction.id = postLikeId;
+
     const findReactionSpy = jest
-      .spyOn(postLikesSqlRepository, 'findReaction')
-      .mockResolvedValue({
-        id: postLikeId,
-        postId,
-        userId,
-        status: LikeStatus.Like,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postLikesRepository, 'findReaction')
+      .mockResolvedValue(reaction);
 
-    const updateReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'updateReaction',
-    );
-
-    const createReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'deleteReaction',
-    );
+    const saveSpy = jest.spyOn(postLikesRepository, 'save');
+    const deleteReactionSpy = jest.spyOn(postLikesRepository, 'deleteReaction');
 
     const result = await updatePostLikeStatusUseCase.execute(command);
 
@@ -257,12 +217,8 @@ describe('UpdatePostLikeStatusUseCase', () => {
     expect(findReactionSpy).toHaveBeenCalledTimes(1);
     expect(findReactionSpy).toHaveBeenCalledWith({ postId, userId });
     expect(deleteReactionSpy).toHaveBeenCalledTimes(1);
-    expect(deleteReactionSpy).toHaveBeenCalledWith({
-      postId,
-      userId,
-    });
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(updateReactionSpy).not.toHaveBeenCalled();
+    expect(deleteReactionSpy).toHaveBeenCalledWith(postLikeId);
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 
   it('should not change the reaction when the status is already Like', async () => {
@@ -275,16 +231,10 @@ describe('UpdatePostLikeStatusUseCase', () => {
     const command = new UpdatePostLikeStatusCommand(userId, postId, dto);
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: postId,
-        blogId: blogId,
-        title: 'Test post',
-        shortDescription: 'Test post description',
-        content: 'Test post content',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postsRepository, 'findOrFail')
+      .mockResolvedValue(
+        Object.assign(new PostEntity(), { id: postId, blogId }),
+      );
 
     const findUserSpy = jest
       .spyOn(usersExternalQueryRepository, 'getByIdOrNotFoundFail')
@@ -296,30 +246,19 @@ describe('UpdatePostLikeStatusUseCase', () => {
         isEmailConfirmed: true,
       });
 
+    const reaction = PostLikesEntity.createReaction({
+      postId,
+      userId,
+      status: LikeStatus.Like,
+    });
+    reaction.id = postLikeId;
+
     const findReactionSpy = jest
-      .spyOn(postLikesSqlRepository, 'findReaction')
-      .mockResolvedValue({
-        id: postLikeId,
-        postId,
-        userId,
-        status: LikeStatus.Like,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postLikesRepository, 'findReaction')
+      .mockResolvedValue(reaction);
 
-    const updateReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'updateReaction',
-    );
-
-    const createReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'deleteReaction',
-    );
+    const saveSpy = jest.spyOn(postLikesRepository, 'save');
+    const deleteReactionSpy = jest.spyOn(postLikesRepository, 'deleteReaction');
 
     const result = await updatePostLikeStatusUseCase.execute(command);
 
@@ -330,8 +269,7 @@ describe('UpdatePostLikeStatusUseCase', () => {
     expect(findUserSpy).toHaveBeenCalledWith(userId);
     expect(findReactionSpy).toHaveBeenCalledTimes(1);
     expect(findReactionSpy).toHaveBeenCalledWith({ postId, userId });
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(updateReactionSpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
     expect(deleteReactionSpy).not.toHaveBeenCalled();
   });
 
@@ -344,16 +282,10 @@ describe('UpdatePostLikeStatusUseCase', () => {
     const command = new UpdatePostLikeStatusCommand(userId, postId, dto);
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: postId,
-        blogId: blogId,
-        title: 'Test post',
-        shortDescription: 'Test post description',
-        content: 'Test post content',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postsRepository, 'findOrFail')
+      .mockResolvedValue(
+        Object.assign(new PostEntity(), { id: postId, blogId }),
+      );
 
     const findUserSpy = jest
       .spyOn(usersExternalQueryRepository, 'getByIdOrNotFoundFail')
@@ -366,22 +298,11 @@ describe('UpdatePostLikeStatusUseCase', () => {
       });
 
     const findReactionSpy = jest
-      .spyOn(postLikesSqlRepository, 'findReaction')
+      .spyOn(postLikesRepository, 'findReaction')
       .mockResolvedValue(null);
 
-    const updateReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'updateReaction',
-    );
-
-    const createReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'deleteReaction',
-    );
+    const saveSpy = jest.spyOn(postLikesRepository, 'save');
+    const deleteReactionSpy = jest.spyOn(postLikesRepository, 'deleteReaction');
 
     const result = await updatePostLikeStatusUseCase.execute(command);
 
@@ -392,8 +313,7 @@ describe('UpdatePostLikeStatusUseCase', () => {
     expect(findUserSpy).toHaveBeenCalledWith(userId);
     expect(findReactionSpy).toHaveBeenCalledTimes(1);
     expect(findReactionSpy).toHaveBeenCalledWith({ postId, userId });
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(updateReactionSpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
     expect(deleteReactionSpy).not.toHaveBeenCalled();
   });
 
@@ -410,7 +330,7 @@ describe('UpdatePostLikeStatusUseCase', () => {
     const command = new UpdatePostLikeStatusCommand(userId, postId, dto);
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
+      .spyOn(postsRepository, 'findOrFail')
       .mockRejectedValue(error);
 
     const findUserSpy = jest.spyOn(
@@ -418,21 +338,10 @@ describe('UpdatePostLikeStatusUseCase', () => {
       'getByIdOrNotFoundFail',
     );
 
-    const findReactionSpy = jest.spyOn(postLikesSqlRepository, 'findReaction');
+    const findReactionSpy = jest.spyOn(postLikesRepository, 'findReaction');
 
-    const updateReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'updateReaction',
-    );
-
-    const createReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'deleteReaction',
-    );
+    const saveSpy = jest.spyOn(postLikesRepository, 'save');
+    const deleteReactionSpy = jest.spyOn(postLikesRepository, 'deleteReaction');
 
     await expect(updatePostLikeStatusUseCase.execute(command)).rejects.toBe(
       error,
@@ -441,8 +350,7 @@ describe('UpdatePostLikeStatusUseCase', () => {
     expect(findPostSpy).toHaveBeenCalledWith(postId);
     expect(findUserSpy).not.toHaveBeenCalled();
     expect(findReactionSpy).not.toHaveBeenCalled();
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(updateReactionSpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
     expect(deleteReactionSpy).not.toHaveBeenCalled();
   });
 
@@ -460,36 +368,19 @@ describe('UpdatePostLikeStatusUseCase', () => {
     const command = new UpdatePostLikeStatusCommand(userId, postId, dto);
 
     const findPostSpy = jest
-      .spyOn(postsSqlRepository, 'findOrNotFoundFail')
-      .mockResolvedValue({
-        id: postId,
-        blogId: blogId,
-        title: 'Test post',
-        shortDescription: 'Test post description',
-        content: 'Test post content',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      .spyOn(postsRepository, 'findOrFail')
+      .mockResolvedValue(
+        Object.assign(new PostEntity(), { id: postId, blogId }),
+      );
 
     const findUserSpy = jest
       .spyOn(usersExternalQueryRepository, 'getByIdOrNotFoundFail')
       .mockRejectedValue(error);
 
-    const findReactionSpy = jest.spyOn(postLikesSqlRepository, 'findReaction');
+    const findReactionSpy = jest.spyOn(postLikesRepository, 'findReaction');
 
-    const updateReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'updateReaction',
-    );
-
-    const createReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      postLikesSqlRepository,
-      'deleteReaction',
-    );
+    const saveSpy = jest.spyOn(postLikesRepository, 'save');
+    const deleteReactionSpy = jest.spyOn(postLikesRepository, 'deleteReaction');
 
     await expect(updatePostLikeStatusUseCase.execute(command)).rejects.toBe(
       error,
@@ -500,8 +391,7 @@ describe('UpdatePostLikeStatusUseCase', () => {
     expect(findUserSpy).toHaveBeenCalledTimes(1);
     expect(findUserSpy).toHaveBeenCalledWith(userId);
     expect(findReactionSpy).not.toHaveBeenCalled();
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(updateReactionSpy).not.toHaveBeenCalled();
+    expect(saveSpy).not.toHaveBeenCalled();
     expect(deleteReactionSpy).not.toHaveBeenCalled();
   });
 });

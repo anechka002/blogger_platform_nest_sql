@@ -2,8 +2,9 @@ import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { LikeStatusDto } from '../../../../../core/dto/like-status.dto';
 import { LikeStatus } from '../../../../../core/enum/like-status';
 import { UsersExternalQueryRepository } from '../../../../user-accounts/users/infrastructure/external-query/users.external-query-repository';
-import { PostLikesSqlRepository } from '../../infrastructure/post-like-sql.repository';
 import { PostsRepository } from '../../infrastructure/posts.repository';
+import { PostLikesRepository } from '../../infrastructure/post-like.repository';
+import { PostLikesEntity } from '../../domain/entities/post-like.entity';
 
 export class UpdatePostLikeStatusCommand {
   constructor(
@@ -20,7 +21,7 @@ export class UpdatePostLikeStatusUseCase implements ICommandHandler<
 > {
   constructor(
     private readonly postsRepository: PostsRepository,
-    private readonly postLikesSqlRepository: PostLikesSqlRepository,
+    private readonly postLikesRepository: PostLikesRepository,
     private readonly usersExternalQueryRepository: UsersExternalQueryRepository,
   ) {}
   async execute({
@@ -33,7 +34,7 @@ export class UpdatePostLikeStatusUseCase implements ICommandHandler<
     await this.usersExternalQueryRepository.getByIdOrNotFoundFail(userId);
 
     // Ищем реакцию именно этого пользователя именно на этот post.
-    const currentReaction = await this.postLikesSqlRepository.findReaction({
+    const currentReaction = await this.postLikesRepository.findReaction({
       postId,
       userId,
     });
@@ -48,28 +49,27 @@ export class UpdatePostLikeStatusUseCase implements ICommandHandler<
 
     // None → Like/Dislike
     if (!currentReaction && dto.likeStatus !== LikeStatus.None) {
-      await this.postLikesSqlRepository.createReaction({
+      const newReaction = PostLikesEntity.createReaction({
         postId,
         userId,
         status: dto.likeStatus,
       });
 
+      await this.postLikesRepository.save(newReaction);
       return;
     }
 
     // Like/Dislike → None
+    // запись нашлась && пользователь попросил снять реакцию
     if (currentReaction && dto.likeStatus === LikeStatus.None) {
-      await this.postLikesSqlRepository.deleteReaction({ postId, userId });
+      await this.postLikesRepository.deleteReaction(currentReaction.id);
       return;
     }
 
     // Like ↔ Dislike
     if (currentReaction && dto.likeStatus !== LikeStatus.None) {
-      await this.postLikesSqlRepository.updateReaction({
-        postId,
-        userId,
-        status: dto.likeStatus,
-      });
+      currentReaction.changeStatus(dto.likeStatus);
+      await this.postLikesRepository.save(currentReaction);
     }
   }
 }
