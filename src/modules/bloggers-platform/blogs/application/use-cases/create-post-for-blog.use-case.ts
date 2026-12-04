@@ -1,6 +1,6 @@
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
 import { BlogsRepository } from '../../infrastructure/blogs.repository';
-import { Post } from '../../../posts/domain/entities/post.entity';
+import { PostEntity } from '../../../posts/domain/entities/post.entity';
 import { PostsRepository } from '../../../posts/infrastructure/posts.repository';
 import { CreatePostDto } from '../../../posts/dto/create-post.dto';
 
@@ -21,7 +21,7 @@ export class CreatePostForBlogUseCase implements ICommandHandler<CreatePostForBl
     // Проверяем, что блог существует и не удалён.
     const blog = await this.blogsRepository.findOrFail(blogId);
 
-    const post: Post = Post.createInstancePost({
+    const post: PostEntity = PostEntity.createInstancePost({
       ...body,
       blogId: blog.id,
     });

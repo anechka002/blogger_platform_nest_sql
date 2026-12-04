@@ -1,7 +1,7 @@
 import { BaseDBEntity } from '../../../../../core/domain/entities/baseDBEntity';
 import type { Relation } from 'typeorm';
 import { Column, Entity, OneToMany } from 'typeorm';
-import { Post } from '../../../posts/domain/entities/post.entity';
+import { PostEntity } from '../../../posts/domain/entities/post.entity';
 import { CreateBlogDomainDto } from '../dto/create-blog.domain.dto';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
@@ -20,8 +20,8 @@ export class Blog extends BaseDBEntity {
   @Column({ type: 'boolean', default: false })
   isMembership: boolean;
 
-  @OneToMany(() => Post, (post) => post.blog)
-  posts: Relation<Post[]>;
+  @OneToMany(() => PostEntity, (post) => post.blog)
+  posts: Relation<PostEntity[]>;
 
   static createInstanceBlog(dto: CreateBlogDomainDto): Blog {
     const blog = new this();

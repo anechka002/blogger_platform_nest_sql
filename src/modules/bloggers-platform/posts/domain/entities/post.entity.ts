@@ -1,14 +1,16 @@
 import { BaseDBEntity } from '../../../../../core/domain/entities/baseDBEntity';
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { Blog } from '../../../blogs/domain/entities/blog.entity';
 import type { Relation } from 'typeorm';
 import { CreatePostDomainDto } from '../dto/create-post.domain.dto';
 import { UpdatePostDto } from '../../dto/create-post.dto';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
+import { Comment } from '../../../comments/domain/entities/comment.entity';
+import { PostLikesEntity } from './post-like.entity';
 
-@Entity()
-export class Post extends BaseDBEntity {
+@Entity('post')
+export class PostEntity extends BaseDBEntity {
   @Column({ type: 'varchar', length: 30 })
   title: string;
 
@@ -27,7 +29,13 @@ export class Post extends BaseDBEntity {
   @JoinColumn({ name: 'blogId' })
   blog: Relation<Blog>;
 
-  static createInstancePost(dto: CreatePostDomainDto): Post {
+  @OneToMany(() => Comment, (comment) => comment.post)
+  comments: Relation<Comment[]>;
+
+  @OneToMany(() => PostLikesEntity, (pl) => pl.post)
+  likes: Relation<PostLikesEntity[]>;
+
+  static createInstancePost(dto: CreatePostDomainDto): PostEntity {
     const post = new this();
 
     post.title = dto.title;

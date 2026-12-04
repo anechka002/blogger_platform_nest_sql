@@ -2,7 +2,7 @@ import { expect, jest } from '@jest/globals';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { DomainException } from '../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
-import { Post } from '../../posts/domain/entities/post.entity';
+import { PostEntity } from '../../posts/domain/entities/post.entity';
 import { PostsRepository } from '../../posts/infrastructure/posts.repository';
 import {
   UpdatePostForBlogCommand,
@@ -43,8 +43,8 @@ describe('UpdatePostForBlogUseCase', () => {
     return blog;
   }
 
-  function makePost(ownerBlogId: string): Post {
-    const post = Post.createInstancePost({
+  function makePost(ownerBlogId: string): PostEntity {
+    const post = PostEntity.createInstancePost({
       ...originalDetails,
       blogId: ownerBlogId,
     });

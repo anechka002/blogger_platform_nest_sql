@@ -1,7 +1,7 @@
 // import { LikeStatus } from '../../../../core/enum/like-status';
 import { Column, Entity, JoinColumn, ManyToOne, type Relation } from 'typeorm';
 import { BaseDBEntity } from '../../../../../core/domain/entities/baseDBEntity';
-import { Post } from '../../../posts/domain/entities/post.entity';
+import { PostEntity } from '../../../posts/domain/entities/post.entity';
 import { User } from '../../../../user-accounts/users/domain/entities/user.entity';
 import { CreateCommentDto } from '../../dto/create-comment.dto';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
@@ -14,11 +14,11 @@ export class Comment extends BaseDBEntity {
 
   @Column({ type: 'uuid' })
   postId: string;
-  @ManyToOne(() => Post, (post) => post.comments, {
+  @ManyToOne(() => PostEntity, (post) => post.comments, {
     nullable: false, // запрещает связь без поста
   })
   @JoinColumn({ name: 'postId' })
-  post: Relation<Post>;
+  post: Relation<PostEntity>;
 
   @Column({ type: 'uuid' })
   userId: string;

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { LikeStatus } from '../../../../../core/enum/like-status';
-import { Post } from '../../domain/entities/post.entity';
+import { PostEntity } from '../../domain/entities/post.entity';
 
 class NewestLike {
   @ApiProperty()
@@ -13,7 +13,7 @@ class NewestLike {
   login: string;
 }
 
-class ExtendedLikesInfo {
+export class ExtendedLikesInfo {
   @ApiProperty()
   likesCount: number;
 
@@ -52,11 +52,13 @@ export class ExtendedPostViewDto {
   @ApiProperty({ type: ExtendedLikesInfo })
   extendedLikesInfo: ExtendedLikesInfo;
 
-  static mapExtendedToView(
-    post: Post,
-    // myStatus: LikeStatus,
-    // newestLikes: PostLikeDocument[],
-  ): ExtendedPostViewDto {
+  static mapExtendedToView({
+    post,
+    extendedLikesInfo,
+  }: {
+    post: PostEntity;
+    extendedLikesInfo: ExtendedLikesInfo;
+  }): ExtendedPostViewDto {
     const dto = new this();
 
     dto.id = post.id;
@@ -68,22 +70,12 @@ export class ExtendedPostViewDto {
     dto.createdAt = post.createdAt;
 
     dto.extendedLikesInfo = {
-      likesCount: 0,
-      dislikesCount: 0,
-      myStatus: LikeStatus.None,
-      newestLikes: [],
+      likesCount: extendedLikesInfo.likesCount,
+      dislikesCount: extendedLikesInfo.dislikesCount,
+      myStatus: extendedLikesInfo.myStatus,
+      newestLikes: extendedLikesInfo.newestLikes,
     };
 
-    // dto.extendedLikesInfo = {
-    //   likesCount: post.likesCount,
-    //   dislikesCount: post.dislikesCount,
-    //   myStatus,
-    //   newestLikes: newestLikes.map((like) => ({
-    //     addedAt: like.updatedAt,
-    //     userId: like.user_id,
-    //     login: like.user_login,
-    //   })),
-    // };
     return dto;
   }
 }

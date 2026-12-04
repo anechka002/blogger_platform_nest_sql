@@ -2,7 +2,7 @@ import { expect, jest } from '@jest/globals';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { DomainException } from '../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
-import { Post } from '../../posts/domain/entities/post.entity';
+import { PostEntity } from '../../posts/domain/entities/post.entity';
 import { PostsRepository } from '../../posts/infrastructure/posts.repository';
 import {
   CreatePostForBlogCommand,
@@ -76,7 +76,7 @@ describe('CreatePostForBlogUseCase', () => {
 
     // Проверяем сущность, которую юзкейс передал в репозиторий.
     const [post] = createPostSpy.mock.calls[0];
-    expect(post).toBeInstanceOf(Post);
+    expect(post).toBeInstanceOf(PostEntity);
     expect(post).toMatchObject({
       ...body,
       blogId,

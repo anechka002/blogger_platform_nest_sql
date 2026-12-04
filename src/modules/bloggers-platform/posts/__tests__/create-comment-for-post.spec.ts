@@ -10,7 +10,7 @@ import {
   CreateCommentForPostCommand,
   CreateCommentForPostUseCase,
 } from '../application/use-cases/create-comment-for-post.use-case';
-import { Post } from '../domain/entities/post.entity';
+import { PostEntity } from '../domain/entities/post.entity';
 import { PostsQueryRepository } from '../infrastructure/query/posts.query-repository';
 
 describe('CreateCommentForPostUseCase', () => {
@@ -66,7 +66,7 @@ describe('CreateCommentForPostUseCase', () => {
   });
 
   it('should create a comment for an existing post and return its id', async () => {
-    const post = new Post();
+    const post = new PostEntity();
     post.id = postId;
 
     usersRepository.getByIdOrNotFoundFail.mockResolvedValue(user);

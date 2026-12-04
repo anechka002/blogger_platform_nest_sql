@@ -1,4 +1,4 @@
-import { Post } from '../../domain/entities/post.entity';
+import { PostEntity } from '../../domain/entities/post.entity';
 
 export class PostViewDto {
   id: string;
@@ -9,7 +9,7 @@ export class PostViewDto {
   blogName: string;
   createdAt: Date;
 
-  static mapToView(post: Post): PostViewDto {
+  static mapToView(post: PostEntity): PostViewDto {
     const dto = new this();
 
     dto.id = post.id;

@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { addHours } from 'date-fns';
 import { Session } from './session.entity';
 import { Comment } from '../../../../bloggers-platform/comments/domain/entities/comment.entity';
+import { PostLikesEntity } from '../../../../bloggers-platform/posts/domain/entities/post-like.entity';
 
 @Entity()
 export class User extends BaseDBEntity {
@@ -32,6 +33,9 @@ export class User extends BaseDBEntity {
 
   @OneToMany(() => Comment, (comment) => comment.post)
   comments: Relation<Comment[]>;
+
+  @OneToMany(() => PostLikesEntity, (pl) => pl.user)
+  likes: Relation<PostLikesEntity[]>;
 
   // Создаёт пользователя через администратора с уже подтверждённым email.
   static createUser(dto: CreateUserDomainDto): User {
