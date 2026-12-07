@@ -24,9 +24,4 @@ export class CommentsRepository {
   public async save(comment: Comment): Promise<void> {
     await this.commentRepository.save(comment);
   }
-
-  //
-  // async deleteComment(comment: CommentDocument): Promise<void> {
-  //   await comment.deleteOne();
-  // }
 }

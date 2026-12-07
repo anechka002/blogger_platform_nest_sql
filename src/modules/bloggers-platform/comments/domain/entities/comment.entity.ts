@@ -1,11 +1,18 @@
-// import { LikeStatus } from '../../../../core/enum/like-status';
-import { Column, Entity, JoinColumn, ManyToOne, type Relation } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  type Relation,
+} from 'typeorm';
 import { BaseDBEntity } from '../../../../../core/domain/entities/baseDBEntity';
 import { PostEntity } from '../../../posts/domain/entities/post.entity';
 import { User } from '../../../../user-accounts/users/domain/entities/user.entity';
-import { CreateCommentDto } from '../../dto/create-comment.dto';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
+import { CommentLikesEntity } from './comment-likes.entity';
+import { CreateCommentDomainDto } from '../dto/create-comment.domain.dto';
 
 @Entity()
 export class Comment extends BaseDBEntity {
@@ -28,7 +35,10 @@ export class Comment extends BaseDBEntity {
   @JoinColumn({ name: 'userId' })
   user: Relation<User>;
 
-  static createComment(dto: CreateCommentDto): Comment {
+  @OneToMany(() => CommentLikesEntity, (cl) => cl.comment)
+  likes: Relation<CommentLikesEntity[]>;
+
+  static createComment(dto: CreateCommentDomainDto): Comment {
     const comment = new this();
 
     comment.content = dto.content;
@@ -51,7 +61,6 @@ export class Comment extends BaseDBEntity {
 
   updateContent(content: string): void {
     if (!content.trim()) {
-      // throw new Error('Comment content cannot be empty');
       throw new DomainException({
         code: DomainExceptionCode.BadRequest,
         message: 'Comment content cannot be empty',

@@ -1,368 +1,165 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { expect, jest } from '@jest/globals';
-import { LikeStatusDto } from '../../../../core/dto/like-status.dto';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Test } from '@nestjs/testing';
+
 import { LikeStatus } from '../../../../core/enum/like-status';
-import { DomainException } from '../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../core/exceptions/domain-exception-codes';
 import {
   UpdateLikeStatusCommand,
   UpdateLikeStatusUseCase,
 } from '../application/use-cases/update-like-status.use-case';
-import { CommentLikesSqlRepository } from '../infrastructure/comment-like-sql.repository';
-import { CommentsSqlRepository } from '../infrastructure/comments-sql.repository';
+import { Comment } from '../domain/entities/comment.entity';
+import { CommentsRepository } from '../infrastructure/comments.repository';
+import { CommentLikesRepository } from '../infrastructure/comment-like.repository';
+import { CommentLikesEntity } from '../domain/entities/comment-likes.entity';
 
 describe('UpdateLikeStatusUseCase', () => {
-  let updateLikeStatusUseCase: UpdateLikeStatusUseCase;
-  let commentsSqlRepository: CommentsSqlRepository;
-  let commentLikesSqlRepository: CommentLikesSqlRepository;
+  let useCase: UpdateLikeStatusUseCase;
+
+  let commentsRepository: jest.Mocked<Pick<CommentsRepository, 'findById'>>;
+
+  let likesRepository: jest.Mocked<
+    Pick<CommentLikesRepository, 'findReaction' | 'save' | 'deleteReaction'>
+  >;
+
+  const commentId = 'comment-1';
+  const userId = 'user-1';
+  const reactionId = 'reaction-1';
+
+  function createCommand(likeStatus: LikeStatus): UpdateLikeStatusCommand {
+    return new UpdateLikeStatusCommand(userId, commentId, { likeStatus });
+  }
+
+  // Имитируем существующую реакцию, которую репозиторий загрузил из базы.
+  function existingLike(): CommentLikesEntity {
+    const reaction = new CommentLikesEntity();
+    reaction.id = reactionId;
+    reaction.commentId = commentId;
+    reaction.userId = userId;
+    reaction.status = LikeStatus.Like;
+    return reaction;
+  }
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    commentsRepository = {
+      findById: jest.fn<CommentsRepository['findById']>(),
+    };
+
+    likesRepository = {
+      findReaction: jest.fn<CommentLikesRepository['findReaction']>(),
+      save: jest.fn<CommentLikesRepository['save']>(),
+      deleteReaction: jest.fn<CommentLikesRepository['deleteReaction']>(),
+    };
+
+    const moduleRef = await Test.createTestingModule({
       providers: [
-        // Nest создаст экземпляр use case.
         UpdateLikeStatusUseCase,
-
-        // Вместо настоящего репозитория передаст эту заглушку.
-        {
-          provide: CommentsSqlRepository,
-          useValue: {
-            findById: jest.fn(), // создание заглушки
-          },
-        },
-        {
-          provide: CommentLikesSqlRepository,
-          useValue: {
-            findReaction: jest.fn(), // создание заглушки
-            createReaction: jest.fn(), // создание заглушки
-            deleteReaction: jest.fn(), // создание заглушки
-            updateReaction: jest.fn(), // создание заглушки
-          },
-        },
+        { provide: CommentsRepository, useValue: commentsRepository },
+        { provide: CommentLikesRepository, useValue: likesRepository },
       ],
-    }).compile(); // собирает описанный тестовый модуль
+    }).compile();
 
-    // Получаем use case и ту же заглушку, которая передана ему.
-    updateLikeStatusUseCase = module.get<UpdateLikeStatusUseCase>(
-      UpdateLikeStatusUseCase,
-    );
-    commentsSqlRepository = module.get<CommentsSqlRepository>(
-      CommentsSqlRepository,
-    );
-    commentLikesSqlRepository = module.get<CommentLikesSqlRepository>(
-      CommentLikesSqlRepository,
-    );
+    useCase = moduleRef.get(UpdateLikeStatusUseCase);
+
+    // По умолчанию комментарий существует. В тесте на NotFound вернём null.
+    const comment = new Comment();
+    comment.id = commentId;
+    comment.userId = 'comment-author';
+    comment.deletedAt = null;
+    commentsRepository.findById.mockResolvedValue(comment);
   });
 
-  it('None → Like, should create a Like reaction when the user has no reaction yet', async () => {
-    const userId = 'userId-1';
-    const commentId = 'commentId-1';
-    const postId = 'postId-1';
-    const dto: LikeStatusDto = { likeStatus: LikeStatus.Like };
+  it('None → Like: should create and save a new reaction', async () => {
+    likesRepository.findReaction.mockResolvedValue(null);
 
-    const command = new UpdateLikeStatusCommand(userId, commentId, dto);
+    await expect(
+      useCase.execute(createCommand(LikeStatus.Like)),
+    ).resolves.toBeUndefined();
 
-    const findCommentSpy = jest
-      .spyOn(commentsSqlRepository, 'findById')
-      .mockResolvedValue({
-        id: commentId,
-        content: 'Test comment content',
-        postId,
-        userId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+    expect(commentsRepository.findById).toHaveBeenCalledWith(commentId);
+    expect(likesRepository.findReaction).toHaveBeenCalledWith({
+      commentId,
+      userId,
+    });
 
-    const findReactionSpy = jest
-      .spyOn(commentLikesSqlRepository, 'findReaction')
-      .mockResolvedValue(null);
+    expect(likesRepository.save).toHaveBeenCalledTimes(1);
 
-    const createReactionSpy = jest
-      .spyOn(commentLikesSqlRepository, 'createReaction')
-      .mockResolvedValue(undefined);
-
-    const result = await updateLikeStatusUseCase.execute(command);
-
-    expect(result).toBeUndefined();
-    expect(findCommentSpy).toHaveBeenCalledTimes(1);
-    expect(findCommentSpy).toHaveBeenCalledWith(commentId);
-    expect(findReactionSpy).toHaveBeenCalledTimes(1);
-    expect(findReactionSpy).toHaveBeenCalledWith({ commentId, userId });
-    expect(createReactionSpy).toHaveBeenCalledTimes(1);
-    expect(createReactionSpy).toHaveBeenCalledWith({
+    // Проверяем сущность, которую use case передал в save(reaction).
+    const [savedReaction] = likesRepository.save.mock.calls[0];
+    expect(savedReaction).toBeInstanceOf(CommentLikesEntity);
+    expect(savedReaction).toMatchObject({
       commentId,
       userId,
       status: LikeStatus.Like,
     });
+
+    expect(likesRepository.deleteReaction).not.toHaveBeenCalled();
   });
 
-  it('Like → Dislike, should update an existing Like reaction to Dislike', async () => {
-    const userId = 'userId-1';
-    const postId = 'postId-1';
-    const commentId = 'commentId-1';
-    const dto: LikeStatusDto = { likeStatus: LikeStatus.Dislike };
-    const postLikeId = 'postLikeId-1';
+  it('Like → Dislike: should change and save the existing reaction', async () => {
+    const reaction = existingLike();
+    likesRepository.findReaction.mockResolvedValue(reaction);
 
-    const command = new UpdateLikeStatusCommand(userId, commentId, dto);
+    await useCase.execute(createCommand(LikeStatus.Dislike));
 
-    const findCommentSpy = jest
-      .spyOn(commentsSqlRepository, 'findById')
-      .mockResolvedValue({
-        id: commentId,
-        content: 'Test comment content',
-        postId,
-        userId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+    expect(reaction.status).toBe(LikeStatus.Dislike);
+    expect(likesRepository.save).toHaveBeenCalledTimes(1);
 
-    const findReactionSpy = jest
-      .spyOn(commentLikesSqlRepository, 'findReaction')
-      .mockResolvedValue({
-        id: postLikeId,
-        commentId,
-        userId,
-        status: LikeStatus.Like,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-
-    const updateReactionSpy = jest
-      .spyOn(commentLikesSqlRepository, 'updateReaction')
-      .mockResolvedValue(undefined);
-
-    const createReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'deleteReaction',
-    );
-
-    const result = await updateLikeStatusUseCase.execute(command);
-
-    expect(result).toBeUndefined();
-    expect(findCommentSpy).toHaveBeenCalledTimes(1);
-    expect(findCommentSpy).toHaveBeenCalledWith(commentId);
-    expect(findReactionSpy).toHaveBeenCalledTimes(1);
-    expect(findReactionSpy).toHaveBeenCalledWith({ commentId, userId });
-    expect(updateReactionSpy).toHaveBeenCalledTimes(1);
-    expect(updateReactionSpy).toHaveBeenCalledWith({
-      commentId,
-      userId,
-      status: LikeStatus.Dislike,
-    });
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(deleteReactionSpy).not.toHaveBeenCalled();
+    const [savedReaction] = likesRepository.save.mock.calls[0];
+    expect(savedReaction).toBe(reaction);
+    expect(likesRepository.deleteReaction).not.toHaveBeenCalled();
   });
 
-  it('Like → None, should delete an existing Like reaction when the new status is None', async () => {
-    const userId = 'userId-1';
-    const postId = 'postId-1';
-    const commentId = 'commentId-1';
-    const dto: LikeStatusDto = { likeStatus: LikeStatus.None };
-    const postLikeId = 'postLikeId-1';
+  it('Like → None: should delete the existing reaction by its id', async () => {
+    const reaction = existingLike();
+    likesRepository.findReaction.mockResolvedValue(reaction);
 
-    const command = new UpdateLikeStatusCommand(userId, commentId, dto);
+    await useCase.execute(createCommand(LikeStatus.None));
 
-    const findCommentSpy = jest
-      .spyOn(commentsSqlRepository, 'findById')
-      .mockResolvedValue({
-        id: commentId,
-        content: 'Test comment content',
-        postId,
-        userId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+    expect(likesRepository.deleteReaction).toHaveBeenCalledTimes(1);
+    expect(likesRepository.deleteReaction).toHaveBeenCalledWith(reaction.id);
+    expect(likesRepository.save).not.toHaveBeenCalled();
+  });
 
-    const findReactionSpy = jest
-      .spyOn(commentLikesSqlRepository, 'findReaction')
-      .mockResolvedValue({
-        id: postLikeId,
-        commentId,
-        userId,
-        status: LikeStatus.Like,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+  it('Like → Like: should keep the existing reaction without saving it', async () => {
+    const reaction = existingLike();
+    likesRepository.findReaction.mockResolvedValue(reaction);
 
-    const updateReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'updateReaction',
-    );
+    await useCase.execute(createCommand(LikeStatus.Like));
 
-    const createReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'deleteReaction',
-    );
-
-    const result = await updateLikeStatusUseCase.execute(command);
-
-    expect(result).toBeUndefined();
-    expect(findCommentSpy).toHaveBeenCalledTimes(1);
-    expect(findCommentSpy).toHaveBeenCalledWith(commentId);
-    expect(findReactionSpy).toHaveBeenCalledTimes(1);
-    expect(findReactionSpy).toHaveBeenCalledWith({ commentId, userId });
-    expect(deleteReactionSpy).toHaveBeenCalledTimes(1);
-    expect(deleteReactionSpy).toHaveBeenCalledWith({
+    expect(likesRepository.findReaction).toHaveBeenCalledWith({
       commentId,
       userId,
     });
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(updateReactionSpy).not.toHaveBeenCalled();
+    expect(reaction.status).toBe(LikeStatus.Like);
+    expect(likesRepository.save).not.toHaveBeenCalled();
+    expect(likesRepository.deleteReaction).not.toHaveBeenCalled();
   });
 
-  it('Like → Like, should not change the reaction when the status is already Like', async () => {
-    const userId = 'userId-1';
-    const postId = 'postId-1';
-    const commentId = 'commentId-1';
-    const dto: LikeStatusDto = { likeStatus: LikeStatus.Like };
-    const postLikeId = 'postLikeId-1';
+  it('None → None: should do nothing when there is no reaction to remove', async () => {
+    likesRepository.findReaction.mockResolvedValue(null);
 
-    const command = new UpdateLikeStatusCommand(userId, commentId, dto);
+    await useCase.execute(createCommand(LikeStatus.None));
 
-    const findCommentSpy = jest
-      .spyOn(commentsSqlRepository, 'findById')
-      .mockResolvedValue({
-        id: commentId,
-        content: 'Test comment content',
-        postId,
-        userId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-
-    const findReactionSpy = jest
-      .spyOn(commentLikesSqlRepository, 'findReaction')
-      .mockResolvedValue({
-        id: postLikeId,
-        commentId,
-        userId,
-        status: LikeStatus.Like,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-
-    const updateReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'updateReaction',
-    );
-
-    const createReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'deleteReaction',
-    );
-
-    const result = await updateLikeStatusUseCase.execute(command);
-
-    expect(result).toBeUndefined();
-    expect(findCommentSpy).toHaveBeenCalledTimes(1);
-    expect(findCommentSpy).toHaveBeenCalledWith(commentId);
-    expect(findReactionSpy).toHaveBeenCalledTimes(1);
-    expect(findReactionSpy).toHaveBeenCalledWith({ commentId, userId });
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(updateReactionSpy).not.toHaveBeenCalled();
-    expect(deleteReactionSpy).not.toHaveBeenCalled();
+    expect(likesRepository.findReaction).toHaveBeenCalledWith({
+      commentId,
+      userId,
+    });
+    expect(likesRepository.save).not.toHaveBeenCalled();
+    expect(likesRepository.deleteReaction).not.toHaveBeenCalled();
   });
 
-  it('None → None, should do nothing when no reaction exists and the requested status is None', async () => {
-    const userId = 'userId-1';
-    const postId = 'postId-1';
-    const commentId = 'commentId-1';
-    const dto: LikeStatusDto = { likeStatus: LikeStatus.None };
-
-    const command = new UpdateLikeStatusCommand(userId, commentId, dto);
-
-    const findCommentSpy = jest
-      .spyOn(commentsSqlRepository, 'findById')
-      .mockResolvedValue({
-        id: commentId,
-        content: 'Test comment content',
-        postId,
-        userId,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-
-    const findReactionSpy = jest
-      .spyOn(commentLikesSqlRepository, 'findReaction')
-      .mockResolvedValue(null);
-
-    const updateReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'updateReaction',
-    );
-
-    const createReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'deleteReaction',
-    );
-
-    const result = await updateLikeStatusUseCase.execute(command);
-
-    expect(result).toBeUndefined();
-    expect(findCommentSpy).toHaveBeenCalledTimes(1);
-    expect(findCommentSpy).toHaveBeenCalledWith(commentId);
-    expect(findReactionSpy).toHaveBeenCalledTimes(1);
-    expect(findReactionSpy).toHaveBeenCalledWith({ commentId, userId });
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(updateReactionSpy).not.toHaveBeenCalled();
-    expect(deleteReactionSpy).not.toHaveBeenCalled();
-  });
-
-  it('Комментарий не найден, should throw NotFound and not change the reaction when the comment does not exist', async () => {
-    const userId = 'userId-1';
-    const commentId = 'commentId-1';
-    const dto: LikeStatusDto = { likeStatus: LikeStatus.Like };
-
-    const command = new UpdateLikeStatusCommand(userId, commentId, dto);
-
-    const findCommentSpy = jest
-      .spyOn(commentsSqlRepository, 'findById')
-      .mockResolvedValue(null);
-
-    const findReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'findReaction',
-    );
-
-    const updateReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'updateReaction',
-    );
-
-    const createReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'createReaction',
-    );
-    const deleteReactionSpy = jest.spyOn(
-      commentLikesSqlRepository,
-      'deleteReaction',
-    );
+  it('should throw NotFound when the comment does not exist', async () => {
+    commentsRepository.findById.mockResolvedValue(null);
 
     await expect(
-      updateLikeStatusUseCase.execute(command),
+      useCase.execute(createCommand(LikeStatus.Like)),
     ).rejects.toMatchObject({
       code: DomainExceptionCode.NotFound,
     });
 
-    expect(findCommentSpy).toHaveBeenCalledWith(commentId);
-    expect(findReactionSpy).not.toHaveBeenCalled();
-    expect(createReactionSpy).not.toHaveBeenCalled();
-    expect(updateReactionSpy).not.toHaveBeenCalled();
-    expect(deleteReactionSpy).not.toHaveBeenCalled();
+    expect(commentsRepository.findById).toHaveBeenCalledWith(commentId);
+    expect(likesRepository.findReaction).not.toHaveBeenCalled();
+    expect(likesRepository.save).not.toHaveBeenCalled();
+    expect(likesRepository.deleteReaction).not.toHaveBeenCalled();
   });
 });

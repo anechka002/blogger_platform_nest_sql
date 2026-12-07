@@ -18,8 +18,8 @@ export class TestingController {
   async deleteAll() {
     await this.dataSource.transaction(async (manager) => {
       // Сначала удаляем связанные записи
-      // await manager.query('DELETE FROM public.comment_likes');
-      // await manager.query('DELETE FROM public.post_likes');
+      await manager.query('DELETE FROM public.comment_likes_entity');
+      await manager.query('DELETE FROM public.post_likes_entity');
       await manager.query('DELETE FROM public.comment');
       await manager.query('DELETE FROM public.post');
       await manager.query('DELETE FROM public.blog');

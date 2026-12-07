@@ -99,7 +99,7 @@ export class PostsController {
     });
 
     const items = result.comments.map((comment) =>
-      CommentViewDto.mapToView(comment),
+      CommentViewDto.mapToView(comment.comment, comment.likesInfo),
     );
 
     return PaginationViewDto.mapToView({
@@ -123,9 +123,10 @@ export class PostsController {
       string
     >(new CreateCommentForPostCommand(user.id, postId, body));
 
-    const comment = await this.commentsQueryRepository.getByIdOrFail(result);
+    const { comment, likesInfo } =
+      await this.commentsQueryRepository.getByIdOrFail(result);
 
-    return CommentViewDto.mapToView(comment);
+    return CommentViewDto.mapToView(comment, likesInfo);
   }
 
   @LikeStatusForPostSwagger()

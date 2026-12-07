@@ -3,8 +3,9 @@ import { DomainException } from '../../../../../core/exceptions/domain-exception
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
 import { LikeStatusDto } from '../../../../../core/dto/like-status.dto';
 import { LikeStatus } from '../../../../../core/enum/like-status';
-import { CommentsSqlRepository } from '../../infrastructure/comments-sql.repository';
-import { CommentLikesSqlRepository } from '../../infrastructure/comment-like-sql.repository';
+import { CommentsRepository } from '../../infrastructure/comments.repository';
+import { CommentLikesRepository } from '../../infrastructure/comment-like.repository';
+import { CommentLikesEntity } from '../../domain/entities/comment-likes.entity';
 
 export class UpdateLikeStatusCommand {
   constructor(
@@ -20,15 +21,15 @@ export class UpdateLikeStatusUseCase implements ICommandHandler<
   void
 > {
   constructor(
-    private readonly commentLikesSqlRepository: CommentLikesSqlRepository,
-    private readonly commentsSqlRepository: CommentsSqlRepository,
+    private readonly commentLikesRepository: CommentLikesRepository,
+    private readonly commentsRepository: CommentsRepository,
   ) {}
   async execute({
     userId,
     commentId,
     dto,
   }: UpdateLikeStatusCommand): Promise<void> {
-    const comment = await this.commentsSqlRepository.findById(commentId);
+    const comment = await this.commentsRepository.findById(commentId);
     if (!comment) {
       throw new DomainException({
         code: DomainExceptionCode.NotFound,
@@ -37,7 +38,7 @@ export class UpdateLikeStatusUseCase implements ICommandHandler<
     }
 
     // Ищем реакцию именно этого пользователя именно на этот комментарий.
-    const currentReaction = await this.commentLikesSqlRepository.findReaction({
+    const currentReaction = await this.commentLikesRepository.findReaction({
       commentId,
       userId,
     });
@@ -51,30 +52,26 @@ export class UpdateLikeStatusUseCase implements ICommandHandler<
 
     // None → Like/Dislike
     if (!currentReaction && dto.likeStatus !== LikeStatus.None) {
-      await this.commentLikesSqlRepository.createReaction({
+      const newReaction = CommentLikesEntity.createReaction({
         commentId,
         userId,
         status: dto.likeStatus,
       });
+
+      await this.commentLikesRepository.save(newReaction);
       return;
     }
 
     // Like/Dislike → None
     if (currentReaction && dto.likeStatus === LikeStatus.None) {
-      await this.commentLikesSqlRepository.deleteReaction({
-        commentId,
-        userId,
-      });
+      await this.commentLikesRepository.deleteReaction(currentReaction.id);
       return;
     }
 
     // Like ↔ Dislike
     if (currentReaction && dto.likeStatus !== LikeStatus.None) {
-      await this.commentLikesSqlRepository.updateReaction({
-        commentId,
-        userId,
-        status: dto.likeStatus,
-      });
+      currentReaction.changeStatus(dto.likeStatus);
+      await this.commentLikesRepository.save(currentReaction);
     }
   }
 }

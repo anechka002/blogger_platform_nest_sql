@@ -41,13 +41,10 @@ export class CommentsController {
     @Param('id') id: string,
     @ExtractUserFromRequestOptional() user: UserContextDto | null,
   ): Promise<CommentViewDto> {
-    // NestJS будет дожидаться, когда промис зарезолвится и затем NestJS вернёт результат клиенту
-    const comment = await this.commentsQueryRepository.getByIdOrFail(
-      id,
-      user?.id,
-    );
+    const { comment, likesInfo } =
+      await this.commentsQueryRepository.getByIdOrFail(id, user?.id);
 
-    return CommentViewDto.mapToView(comment);
+    return CommentViewDto.mapToView(comment, likesInfo);
   }
 
   @UpdateCommentSwagger()

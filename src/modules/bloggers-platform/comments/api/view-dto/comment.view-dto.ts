@@ -10,7 +10,7 @@ class Info {
   userLogin: string;
 }
 
-class LikeInfo {
+export class LikeInfo {
   @ApiProperty()
   likesCount: number;
 
@@ -37,7 +37,7 @@ export class CommentViewDto {
   @ApiProperty({ type: LikeInfo })
   likesInfo: LikeInfo;
 
-  static mapToView(comment: Comment): CommentViewDto {
+  static mapToView(comment: Comment, likesInfo: LikeInfo): CommentViewDto {
     const dto = new this();
 
     dto.id = comment.id;
@@ -49,9 +49,9 @@ export class CommentViewDto {
     dto.createdAt = comment.createdAt;
 
     dto.likesInfo = {
-      likesCount: 0,
-      dislikesCount: 0,
-      myStatus: LikeStatus.None,
+      likesCount: likesInfo.likesCount,
+      dislikesCount: likesInfo.dislikesCount,
+      myStatus: likesInfo.myStatus,
     };
 
     return dto;
