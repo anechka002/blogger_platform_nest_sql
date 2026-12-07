@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { addHours } from 'date-fns';
 import { Session } from './session.entity';
 import { Comment } from '../../../../bloggers-platform/comments/domain/entities/comment.entity';
-import { PostLikesEntity } from '../../../../bloggers-platform/posts/domain/entities/post-like.entity';
+import { PostLikesEntity } from '../../../../bloggers-platform/posts/domain/entities/post-likes.entity';
 
 @Entity()
 export class User extends BaseDBEntity {

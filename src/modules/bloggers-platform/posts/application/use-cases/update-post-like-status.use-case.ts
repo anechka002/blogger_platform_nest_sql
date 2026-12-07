@@ -4,7 +4,7 @@ import { LikeStatus } from '../../../../../core/enum/like-status';
 import { UsersExternalQueryRepository } from '../../../../user-accounts/users/infrastructure/external-query/users.external-query-repository';
 import { PostsRepository } from '../../infrastructure/posts.repository';
 import { PostLikesRepository } from '../../infrastructure/post-like.repository';
-import { PostLikesEntity } from '../../domain/entities/post-like.entity';
+import { PostLikesEntity } from '../../domain/entities/post-likes.entity';
 
 export class UpdatePostLikeStatusCommand {
   constructor(

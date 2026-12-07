@@ -10,8 +10,7 @@ import {
 import { LikeStatus } from '../../../../../core/enum/like-status';
 import { User } from '../../../../user-accounts/users/domain/entities/user.entity';
 import { PostEntity } from './post.entity';
-
-type ReactionStatus = LikeStatus.Like | LikeStatus.Dislike;
+import type { ReactionStatus } from '../../../../../core/types/reaction-status.type';
 
 @Entity()
 @Unique(['userId', 'postId'])

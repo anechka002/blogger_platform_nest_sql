@@ -7,7 +7,7 @@ import { UpdatePostDto } from '../../dto/create-post.dto';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
 import { Comment } from '../../../comments/domain/entities/comment.entity';
-import { PostLikesEntity } from './post-like.entity';
+import { PostLikesEntity } from './post-likes.entity';
 
 @Entity('post')
 export class PostEntity extends BaseDBEntity {

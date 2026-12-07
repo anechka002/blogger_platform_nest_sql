@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PostLikesEntity } from '../domain/entities/post-like.entity';
+import { PostLikesEntity } from '../domain/entities/post-likes.entity';
 import { In, Repository } from 'typeorm';
 import { LikeStatus } from '../../../../core/enum/like-status';
 import { ExtendedLikesInfo } from '../api/view-dto/extended-post.view-dto';
