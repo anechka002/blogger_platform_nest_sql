@@ -18,6 +18,10 @@
     "test:cov": "cross-env NODE_ENV=testing jest --coverage",
     "test:debug": "cross-env NODE_ENV=testing node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "cross-env NODE_ENV=testing NODE_OPTIONS=--experimental-vm-modules jest --config ./test/jest-e2e.json --runInBand",
+    "migration:show": "typeorm-ts-node-commonjs migration:show -d ./typeorm.config.ts",
+    "migration:generate": "typeorm-ts-node-commonjs migration:generate -d typeorm.config.ts",
+    "migration:run": "typeorm-ts-node-commonjs migration:run -d typeorm.config.ts",
+    "migration:revert": "typeorm-ts-node-commonjs migration:revert -d typeorm.config.ts",
     "tunnel": "cloudflared tunnel --url http://localhost:5004"
   },
   "dependencies": {
@@ -43,6 +47,7 @@
     "cookie-parser": "^1.4.7",
     "cross-env": "^10.1.0",
     "date-fns": "^4.4.0",
+    "dotenv": "^18.0.10",
     "mongoose": "^9.8.1",
     "nodemailer": "^10.0.0",
     "passport": "^0.7.0",
