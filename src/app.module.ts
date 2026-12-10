@@ -2,7 +2,6 @@ import { configModule } from './dynamic-config-module';
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { MongooseModule } from '@nestjs/mongoose';
 import { UserAccountsModule } from './modules/user-accounts/user-accounts.module';
 import { BloggersPlatformModule } from './modules/bloggers-platform/bloggers-platform.module';
 import { CoreModule } from './core/core.module';
@@ -11,54 +10,35 @@ import { APP_FILTER } from '@nestjs/core';
 import { DomainHttpExceptionsFilter } from './core/exceptions/filters/domain-exceptions.filter';
 import { AllHttpExceptionsFilter } from './core/exceptions/filters/all-exceptions.filter';
 import { ThrottlerModule } from '@nestjs/throttler';
-import { CoreConfig } from './core/core.config';
-import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
-
-export const options: TypeOrmModuleOptions = {
-  type: 'postgres',
-  host: 'localhost',
-  port: 5432,
-  username: 'annablinova',
-  password: 'root',
-  database: 'bloggerPlatform',
-
-  // Добавляет в подключение сущности, зарегистрированные в модулях
-  // через TypeOrmModule.forFeature([SomeEntity]).
-  autoLoadEntities: true,
-
-  // При запуске приложения TypeORM сверяет структуру таблиц со свойствами Entity и пытается её синхронизировать.
-  // Удобно при разработке; для production обычно используют миграции.
-  synchronize: true,
-
-  // Выводит логи TypeORM, в том числе выполняемые SQL-запросы.
-  // Помогает разобраться, что происходит с базой.
-  logging: true,
-};
+import { DatabaseConfig } from './core/database.config';
 
 @Module({
   imports: [
-    MongooseModule.forRootAsync({
-      inject: [CoreConfig],
-      useFactory: (coreConfig: CoreConfig) => {
-        const uri = coreConfig.mongoURI;
-        console.log(uri);
+    TypeOrmModule.forRootAsync({
+      inject: [DatabaseConfig],
 
-        return { uri: uri };
-      },
+      useFactory: (config: DatabaseConfig) => ({
+        type: 'postgres',
+
+        host: config.host,
+        port: config.port,
+        username: config.username,
+        password: config.password,
+        database: config.database,
+
+        // Добавляет в подключение сущности, зарегистрированные в модулях через TypeOrmModule.forFeature([SomeEntity]).
+        autoLoadEntities: true,
+
+        // схему теперь меняют миграции
+        synchronize: false,
+
+        // Выводит логи TypeORM, в том числе выполняемые SQL-запросы.
+        // Помогает разобраться, что происходит с базой.
+        logging: true,
+      }),
     }),
-    // TypeOrmModule.forRoot({
-    //   type: 'postgres',
-    //   host: 'localhost',
-    //   port: 5432,
-    //   username: 'annablinova',
-    //   password: 'root',
-    //   database: 'startUser',
-    //   autoLoadEntities: true,
-    //   synchronize: true,
-    // }),
-
-    TypeOrmModule.forRoot(options),
 
     ThrottlerModule.forRoot([
       {

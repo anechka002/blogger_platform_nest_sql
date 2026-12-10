@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { IsBoolean, IsEnum, IsNotEmpty, IsNumber } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber } from 'class-validator';
 import { configValidationUtility } from '../setup/config-validation.utility';
 import { ConfigService } from '@nestjs/config';
 
@@ -22,12 +22,6 @@ export class CoreConfig {
     },
   )
   port: number;
-
-  @IsNotEmpty({
-    message:
-      'Set Env variable MONGO_URI, example: mongodb://localhost:27017/my-app-local-db',
-  })
-  mongoURI: string;
 
   @IsEnum(Environments, {
     message:
@@ -56,7 +50,6 @@ export class CoreConfig {
 
   constructor(private configService: ConfigService<any, true>) {
     this.port = Number(this.configService.get('PORT'));
-    this.mongoURI = this.configService.get('MONGO_URI');
     this.env = this.configService.get<Environments>('NODE_ENV');
     this.isSwaggerEnabled = configValidationUtility.convertToBoolean(
       this.configService.get('IS_SWAGGER_ENABLED'),
