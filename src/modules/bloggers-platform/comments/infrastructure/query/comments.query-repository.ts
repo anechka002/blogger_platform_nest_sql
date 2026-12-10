@@ -61,6 +61,7 @@ export class CommentsQueryRepository {
       .innerJoinAndSelect('c.user', 'user')
       .where('c.postId = :postId', { postId });
 
+    // Считаем все комментарии поста до пагинации.
     const totalCount = await query.getCount();
 
     // HTTP принимает asc/desc, а TypeORM ожидает ASC/DESC.

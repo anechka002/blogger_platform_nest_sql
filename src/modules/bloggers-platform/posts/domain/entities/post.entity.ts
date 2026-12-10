@@ -62,32 +62,4 @@ export class PostEntity extends BaseDBEntity {
 
     this.deletedAt = new Date();
   }
-
-  // updateReactionCounters(prevStatus: LikeStatus, newStatus: LikeStatus): void {
-  //   if (prevStatus === LikeStatus.None && newStatus === LikeStatus.Like) {
-  //     this.likesCount += 1;
-  //   }
-  //
-  //   if (prevStatus === LikeStatus.None && newStatus === LikeStatus.Dislike) {
-  //     this.dislikesCount += 1;
-  //   }
-  //
-  //   if (prevStatus === LikeStatus.Like && newStatus === LikeStatus.None) {
-  //     this.likesCount -= 1;
-  //   }
-  //
-  //   if (prevStatus === LikeStatus.Dislike && newStatus === LikeStatus.None) {
-  //     this.dislikesCount -= 1;
-  //   }
-  //
-  //   if (prevStatus === LikeStatus.Like && newStatus === LikeStatus.Dislike) {
-  //     this.likesCount -= 1;
-  //     this.dislikesCount += 1;
-  //   }
-  //
-  //   if (prevStatus === LikeStatus.Dislike && newStatus === LikeStatus.Like) {
-  //     this.likesCount += 1;
-  //     this.dislikesCount -= 1;
-  //   }
-  // }
 }
