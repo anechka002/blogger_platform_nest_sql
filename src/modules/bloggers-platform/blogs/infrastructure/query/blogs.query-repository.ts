@@ -5,7 +5,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
-import { BlogSortBy } from '../../api/input-dto/blog-sort-by';
 
 @Injectable()
 export class BlogsQueryRepository {
@@ -41,11 +40,8 @@ export class BlogsQueryRepository {
     // HTTP принимает asc/desc, а TypeORM ожидает ASC/DESC.
     const sortDirection = filter.sortDirection.toUpperCase() as 'ASC' | 'DESC';
 
-    // Правило сортировки для текстовых полей.
-    const collation = filter.sortBy === BlogSortBy.Name ? ' COLLATE "C"' : '';
-
     query
-      .orderBy(`b.${filter.sortBy}${collation}`, sortDirection)
+      .orderBy(`b.${filter.sortBy}`, sortDirection)
       .limit(filter.pageSize)
       .offset(filter.calculateSkip());
 

@@ -6,7 +6,6 @@ import { Repository } from 'typeorm';
 import { DomainException } from '../../../../../core/exceptions/domain-exceptions';
 import { DomainExceptionCode } from '../../../../../core/exceptions/domain-exception-codes';
 import { UserViewModel } from '../../api/view-dto/user.view-model';
-import { UserSortBy } from '../../api/input-dto/user-sort-by';
 
 @Injectable()
 export class UsersQueryRepository {
@@ -80,14 +79,8 @@ export class UsersQueryRepository {
     // а TypeORM ожидает ASC/DESC.
     const sortDirection = filter.sortDirection.toUpperCase() as 'ASC' | 'DESC';
 
-    // Правило сортировки для текстовых полей.
-    const collation =
-      filter.sortBy === UserSortBy.Login || filter.sortBy === UserSortBy.Email
-        ? ' COLLATE "C"'
-        : '';
-
     query
-      .orderBy(`u.${filter.sortBy}${collation}`, sortDirection)
+      .orderBy(`u.${filter.sortBy}`, sortDirection)
       .limit(filter.pageSize)
       .offset(filter.calculateSkip());
 

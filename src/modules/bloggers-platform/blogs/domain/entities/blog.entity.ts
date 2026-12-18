@@ -8,7 +8,7 @@ import { DomainExceptionCode } from '../../../../../core/exceptions/domain-excep
 
 @Entity()
 export class Blog extends BaseDBEntity {
-  @Column({ type: 'varchar', length: 15 })
+  @Column({ type: 'varchar', length: 15, collation: 'C' })
   name: string;
 
   @Column({ type: 'varchar', length: 500 })
